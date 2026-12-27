@@ -17,6 +17,8 @@ function getFlow() {
 }
 const view = new RavineMap(document.getElementById('map')!, (lon, lat) => void drop(lon, lat));
 let turn = 0;
+// Ready before the first click; a failure is reported by the click, which tries again.
+getFlow().catch(() => {});
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
@@ -30,7 +32,12 @@ async function drop(lon: number, lat: number): Promise<void> {
     view.mark(lon, lat);
     result.innerHTML = '<p>La goutte cherche son chemin…</p>';
     try {
-        const p = await (await getFlow()).path(lon, lat);
+        const p = await (await getFlow()).path(lon, lat, (part) => {
+            if (mine !== turn) return;
+            view.show(part, false);
+            const at = part.names.at(-1);
+            result.innerHTML = `<p>${at ? `La goutte suit : <strong>${esc(at)}</strong>` : 'La goutte descend la pente'}… ${length(part.dist.at(-1)!)} parcourus</p>`;
+        });
         if (mine !== turn) return;
         if (!p) {
             view.clear();
