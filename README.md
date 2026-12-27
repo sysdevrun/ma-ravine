@@ -7,7 +7,7 @@ place on the map).
 | Site | Territory | Relief | Grid | Flow data |
 |---|---|---|---|---|
 | https://ma-ravine.sysdev.re | La Réunion | LiDAR HD 50 cm | 10 m | 7.3 MB |
-| https://ma-ravine-gp.sysdev.re (soon) | Guadeloupe | LiDAR HD 50 cm | 10 m | 5.0 MB |
+| https://ma-ravine-gp.sysdev.re | Guadeloupe | LiDAR HD 50 cm | 10 m | 5.0 MB |
 | https://ma-ravine-mq.sysdev.re | Martinique | RGE ALTI 1 m | 10 m | 3.3 MB |
 | https://ma-ravine-yt.sysdev.re | Mayotte | RGE ALTI 1 m | 10 m | 1.0 MB |
 
