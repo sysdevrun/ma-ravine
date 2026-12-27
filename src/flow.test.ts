@@ -1,29 +1,42 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { Flow, type FlowMeta } from './flow';
+import { Flow, zone, type FlowMeta } from './flow';
 import { toLonLat, toUtm } from './projection';
+import type { Site } from './territory';
 
-const dir = new URL('../public/flow/', import.meta.url);
-const meta = JSON.parse(readFileSync(new URL('meta.json', dir), 'utf8')) as FlowMeta;
-const flow = new Flow(meta, async (k) => new Uint8Array(gunzipSync(readFileSync(new URL(`${k}.bin`, dir)))));
+const root = new URL('../territories/', import.meta.url);
+const read = (id: string) => (k: string) => new Uint8Array(gunzipSync(readFileSync(new URL(`${id}/flow/${k}.bin`, root))));
+function open(id: string) {
+    const meta = JSON.parse(readFileSync(new URL(`${id}/flow/meta.json`, root), 'utf8')) as FlowMeta;
+    const site = JSON.parse(readFileSync(new URL(`${id}/site.json`, root), 'utf8')) as Site;
+    return { meta, site, flow: new Flow(meta, async (k) => read(id)(k)) };
+}
+const all = readdirSync(root).filter((id) => existsSync(new URL(`${id}/flow/meta.json`, root)));
 
 describe('projection (reference: PROJ)', () => {
     it.each([
-        [55.45, -20.88, 338767.16736, 7690355.57236],
-        [55.2167, -21.03, 314678.43857, 7673496.99277],
-        [55.8367, -21.15, 379214.63422, 7660808.84382],
-    ])('%f %f', (lon, lat, x, y) => {
-        const p = toUtm(lon, lat);
+        [55.45, -20.88, 338767.16736, 7690355.57236, 40, true],
+        [55.2167, -21.03, 314678.43857, 7673496.99277, 40, true],
+        [55.8367, -21.15, 379214.63422, 7660808.84382, 40, true],
+        [-61.66, 16.04, 643351.29663, 1773823.20005, 20, false],
+        [-61.02, 14.65, 713244.34159, 1620547.1861, 20, false],
+        [45.15, -12.8, 516279.14789, 8584976.63442, 38, true],
+        [-54, 3, 166476.93299, 332050.47474, 22, false],
+        [-52.3, 4.9, 355855.43844, 541750.16356, 22, false],
+    ])('%f %f', (lon, lat, x, y, utm, south) => {
+        const z = { utm, south };
+        const p = toUtm(lon, lat, z);
         expect(p[0]).toBeCloseTo(x, 2);
         expect(p[1]).toBeCloseTo(y, 2);
-        const q = toLonLat(x, y);
+        const q = toLonLat(x, y, z);
         expect(q[0]).toBeCloseTo(lon, 7);
         expect(q[1]).toBeCloseTo(lat, 7);
     });
 });
 
-describe('droplet', () => {
+describe('droplet in La Réunion', () => {
+    const { meta, flow } = open('re');
     it('is null at sea', async () => {
         expect(await flow.path(55.2, -21.4)).toBeNull();
         expect(await flow.path(2.35, 48.85)).toBeNull();
@@ -46,7 +59,7 @@ describe('droplet', () => {
             const slow = new Flow(m, async (k) => {
                 wave ??= new Promise((done) => setTimeout(() => { waves++; wave = null; done(); }, 5));
                 await wave;
-                return new Uint8Array(gunzipSync(readFileSync(new URL(`${k}.bin`, dir))));
+                return read('re')(k);
             });
             const parts: number[] = [];
             const p = (await slow.path(55.4717, -21.1343, (q) => parts.push(q.coords.length)))!;
@@ -61,25 +74,46 @@ describe('droplet', () => {
         expect(one.parts).toEqual([...one.parts].sort((a, b) => a - b));
         expect(one.parts.at(-1)).toBeLessThan(one.p.coords.length);
     });
+});
+
+describe('known rivers of the other territories', () => {
+    it.each([
+        ['gp', 'Bras David', 16.17, -61.7, 'Grande Rivière à Goyaves'],
+        ['gp', 'Soufrière', 16.04, -61.67, 'Rivière des Pères'],
+        ['mq', 'Pelée', 14.8, -61.15, 'la Roxelane'],
+        ['mq', 'Saint-Joseph', 14.7, -61.03, 'la Lézarde'],
+        ['yt', 'Combani', -12.78, 45.14, 'Mro wa Ourovéni'],
+        // @@GF@@
+    ])('%s, %s', async (id, _place, lat, lon, river) => {
+        expect((await open(id).flow.path(lon, lat))!.names).toContain(river);
+    });
+});
+
+describe.each(all)('territory %s', (id) => {
+    const { meta, site, flow } = open(id);
+    it('has flow data that match its settings', () => {
+        expect(meta.cell).toBe(site.cell);
+        expect(meta.next?.length).toBe(meta.blocks.length);
+    });
     it('reaches the coast from everywhere', async () => {
+        const [[w, s], [e, n]] = site.bounds;
+        // Fewer droplets where the paths are long (Guyane).
+        const steps = meta.cell > 10 ? 12 : 30;
         let land = 0;
-        for (let lon = 55.22; lon < 55.84; lon += 0.02)
-            for (let lat = -21.38; lat < -20.87; lat += 0.02) {
+        for (let i = 1; i < steps; i++)
+            for (let j = 1; j < steps; j++) {
+                const lon = w + ((e - w) * i) / steps;
+                const lat = s + ((n - s) * j) / steps;
                 const p = await flow.path(lon, lat);
                 if (!p) continue;
                 land++;
-                const [x, y] = toUtm(...p.coords.at(-1)!);
-                const r = Math.floor((meta.y0 - y) / 10);
-                const c = Math.floor((x - meta.x0) / 10);
+                const [x, y] = toUtm(...p.coords.at(-1)!, zone(meta));
+                const r = Math.floor((meta.y0 - y) / meta.cell);
+                const c = Math.floor((x - meta.x0) / meta.cell);
                 let sea = false;
-                for (let a = -1; a <= 1; a++)
-                    for (let b = -1; b <= 1; b++) {
-                        const key = `${Math.floor((r + a) / 256)}-${Math.floor((c + b) / 256)}`;
-                        const code = meta.blocks.includes(key) ? (await flow['block'](key))[((r + a) % 256) * 256 + ((c + b) % 256)]! : 15;
-                        if (code === 15) sea = true;
-                    }
+                for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) sea ||= ((await flow['cell'](r + a, c + b)).code & 15) === 15;
                 expect(sea, `${lon} ${lat}`).toBe(true);
             }
-        expect(land).toBeGreaterThan(450);
-    }, 60_000);
+        expect(land).toBeGreaterThan(steps * steps * 0.15);
+    }, 120_000);
 });

@@ -1,42 +1,55 @@
 # Ma ravine
 
-Map of La Réunion with the IGN LiDAR HD terrain. A click drops a water droplet, which runs down to
+Maps of the French overseas departments with the IGN terrain. A click drops a water droplet, which runs down to
 the sea: path, named ravines and rivers in order, distance, elevation profile (point at it to find the
-place on the map). https://ma-ravine.sysdev.re
+place on the map).
 
-Static site (Vite, TypeScript, MapLibre), no backend. `/#<lat>,<lon>` opens a given droplet.
+| Site | Territory | Relief | Grid | Flow data |
+|---|---|---|---|---|
+| https://ma-ravine.sysdev.re | La Réunion | LiDAR HD 50 cm | 10 m | 7.3 MB |
+| https://ma-ravine-gp.sysdev.re (soon) | Guadeloupe | LiDAR HD 50 cm | 10 m | 5.0 MB |
+| https://ma-ravine-mq.sysdev.re | Martinique | RGE ALTI 1 m | 10 m | 3.3 MB |
+| https://ma-ravine-yt.sysdev.re | Mayotte | RGE ALTI 1 m | 10 m | 1.0 MB |
+
+Static sites (Vite, TypeScript, MapLibre), no backend, one per folder of `territories/`: `site.json` holds its
+settings and texts. `/#<lat>,<lon>` opens a given droplet.
 
 ## Data
 
 | What | From |
 |---|---|
-| Relief (tint, hillshade, 3D, profile), base map | `terrain/reunion.pmtiles` and `osm/france.pmtiles` of https://tiles.sysdev.re |
-| Flow directions and watercourse names, 7.3 MB, about 10 small files per click | `public/flow/`, committed |
+| Relief (tint, hillshade, 3D, profile), base map | `terrain/<territory>.pmtiles` and `osm/france.pmtiles` of https://tiles.sysdev.re |
+| Flow directions and watercourse names, about 10 small files per click | `territories/<id>/flow/`, committed |
 
-Walking downhill on the terrain itself does not work (9,916 of 10,000 test droplets got stuck in a
+Walking downhill on the terrain itself does not work (in La Réunion, 9,916 of 10,000 test droplets got stuck in a
 small hollow), so the directions are computed beforehand by `scripts/flow/flow.py`, whose header
 documents the method and the format. Hollows are drained by cutting through their lowest rim; where
 the cut is deeper than 5 m over more than 50 m, the site draws the path dashed with a note.
 
-The path crosses 6 blocks on average, up to 20, and each one tells which comes next. To avoid as many
+In La Réunion the path crosses 6 blocks on average, up to 20, and each one tells which comes next. To avoid as many
 round trips, `scripts/flow/predict.py` follows a droplet from every cell and lists, for each block, those
 that at least 5 % of its droplets cross; a click loads them together. 97 % of the droplets then find all
 their blocks at once, for about 80 kB loaded in excess. The path is drawn as the blocks arrive.
 
-Limits: no infiltration (strong on the volcano), no pipes, no culverts, 10 m cells. Where at least
-5 km² drains through, 90 % of the network is within 25 m of a BD TOPO watercourse.
+Limits: no infiltration (strong on the volcano of La Réunion and the limestone of Grande-Terre and
+Marie-Galante), no pipes, no culverts, 10 m cells. `scripts/flow/check.py`
+compares the network with the watercourses of BD TOPO; where at least 5 km² drains through, share within 25 m:
+90 % in La Réunion, 96 % in Mayotte, 89 % in
+Martinique, 86 % in Guadeloupe.
 
 ### Rebuilding the flow data
 
-By hand, because it needs the whole 50 cm terrain and a few GB of memory: download the LiDAR HD MNT tiles
-of La Réunion and the BD TOPO D974 (SHP) from https://geoservices.ign.fr, then, with GDAL and Python:
+By hand, because it needs the whole 50 cm terrain and a few GB of memory: download the LiDAR HD MNT or
+RGE ALTI tiles of the territory and its BD TOPO (SHP) from https://geoservices.ign.fr, then, with GDAL and
+Python (here for Martinique):
 
 ```sh
 gdalbuildvrt work/mosaic.vrt <tiles>/*.tif
 pip install -r scripts/flow/requirements.txt
-scripts/flow/dem.sh work/mosaic.vrt work/dem5.tif
-python scripts/flow/flow.py work/dem5.tif <BD TOPO data folder>
-python scripts/flow/predict.py
+scripts/flow/dem.sh mq work/mosaic.vrt <BD TOPO data folder> work/mq.tif
+python scripts/flow/flow.py mq work/mq.tif <BD TOPO data folder> work/mq.npz
+python scripts/flow/predict.py mq
+python scripts/flow/check.py mq work/mq.npz <BD TOPO data folder>
 npm test
 ```
 
@@ -44,21 +57,22 @@ npm test
 
 ```sh
 npm install
-npm run dev       # http://localhost:5184
-npm test          # projection, rivers of the cirques, crater, coast reached from the whole island
-npm run screens   # screenshots into screens/ (dev server running)
+npm run dev       # La Réunion, http://localhost:5184; VITE_TERRITORY=gp npm run dev for another
+npm run build     # every site, into dist/<id>/
+npm test          # projection, known rivers, crater, coast reached from the whole territory
+npm run screens   # screenshots into screens/ (dev server of the same VITE_TERRITORY running)
 ```
 
 ## Deployment
 
 `.github/workflows/deploy.yml` tests and builds every push and pull request. On `main` it also uploads
-the site to S3, invalidates CloudFront and runs `scripts/smoke.sh`. GitHub gets short-lived AWS
+each site to its S3 bucket, invalidates CloudFront and runs `scripts/smoke.sh`. GitHub gets short-lived AWS
 credentials through OIDC: the AWS role only trusts the `production` environment of this repository,
 which only `main` can use. Its secrets are identifiers, not keys: `AWS_DEPLOY_ROLE_ARN`,
-`SITE_BUCKET`, `DISTRIBUTION_ID`.
+and `SITE_BUCKET`, `DISTRIBUTION_ID` for La Réunion, `SITE_BUCKET_GP`, `DISTRIBUTION_ID_GP`... for the others.
 
 ## Licenses
 
-The code is under the [MIT license](LICENSE). The data in `public/flow/` is derived from IGN LiDAR HD
-and BD TOPO, © IGN, [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/):
+The code is under the [MIT license](LICENSE). The data in `territories/*/flow/` is derived from IGN LiDAR HD,
+RGE ALTI and BD TOPO, © IGN, [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/):
 keep the attribution to IGN. The base map is © OpenStreetMap contributors (ODbL), via Protomaps.

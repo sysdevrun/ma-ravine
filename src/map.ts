@@ -1,5 +1,5 @@
 /**
- * The map: IGN LiDAR HD relief (tint + hillshade, 3D on demand) from tiles.sysdev.re, with only the
+ * The map: IGN relief (tint + hillshade, 3D on demand) from tiles.sysdev.re, with only the
  * water, roads and labels of the OpenStreetMap base map, and the droplet's path on top.
  */
 import * as maplibregl from 'maplibre-gl';
@@ -11,15 +11,22 @@ import { layers as basemapLayers, namedFlavor } from '@protomaps/basemaps';
 // MapLibre 6 looks for its worker next to its module, which Vite does not keep.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import type { DropPath } from './flow';
+import { SITE } from './territory';
 
 export const TILES_URL = ((import.meta.env.VITE_TILES_URL as string | undefined) ?? 'https://tiles.sysdev.re').replace(/\/$/, '');
-const TERRAIN = `${TILES_URL}/terrain/reunion.pmtiles`;
+const TERRAIN = `${TILES_URL}/terrain/${SITE.terrain}.pmtiles`;
 /** Shared with elevation.ts, so that the archive's directory is read once. */
 export const terrainArchive = new PMTiles(TERRAIN);
 
-const ISLAND: [[number, number], [number, number]] = [
-    [55.2, -21.4],
-    [55.85, -20.86],
+/** Relief tints, at shares of the highest elevation. */
+const TINTS: [number, string][] = [
+    [0, '#dfe8cf'],
+    [0.1, '#c3d6a8'],
+    [0.29, '#a9c08a'],
+    [0.49, '#cdbf8e'],
+    [0.68, '#c9a679'],
+    [0.85, '#b98f70'],
+    [1, '#efe9e2'],
 ];
 const PATH = '#0a5fd8';
 /** The point chosen on the profile: same colour as --probe in styles.css. */
@@ -44,7 +51,7 @@ function style(): StyleSpecification {
             type: 'color-relief',
             source: 'hillshade-dem',
             paint: {
-                'color-relief-color': ['interpolate', ['linear'], ['elevation'], 0, '#dfe8cf', 300, '#c3d6a8', 900, '#a9c08a', 1500, '#cdbf8e', 2100, '#c9a679', 2600, '#b98f70', 3070, '#efe9e2'],
+                'color-relief-color': ['interpolate', ['linear'], ['elevation'], ...TINTS.flatMap(([share, color]) => [Math.round(share * SITE.top), color])],
             },
         },
         {
@@ -118,7 +125,7 @@ export class RavineMap {
         const protocol = new Protocol();
         protocol.add(terrainArchive);
         maplibregl.addProtocol('pmtiles', protocol.tile);
-        const map = new maplibregl.Map({ container: el, style: style(), bounds: ISLAND, fitBoundsOptions: { padding: this.padding() }, attributionControl: false, maxPitch: 75 });
+        const map = new maplibregl.Map({ container: el, style: style(), bounds: SITE.bounds, fitBoundsOptions: { padding: this.padding() }, attributionControl: false, maxPitch: 75 });
         this.map = map;
         map.getCanvas().style.cursor = 'crosshair';
         map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');

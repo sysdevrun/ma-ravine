@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
-# Post-deploy checks against the public base URL (CloudFront).
+# smoke.sh <territory>: post-deploy checks of its public URL (CloudFront).
 set -euo pipefail
-BASE="${1:?base url}"
+cd "$(dirname "$0")/.."
+id="${1:?territory}"
+BASE=$(jq -r .site "territories/$id/site.json")
 fail() { echo "FAIL: $*"; exit 1; }
 
 # The invalidation may still be in flight right after the upload: compare with the build.
-want=$(grep -oE '/assets/index-[^"]+\.js' dist/index.html | head -1)
+want=$(grep -oE '/assets/index-[^"]+\.js' dist/$id/index.html | head -1)
 for i in 1 2 3 4 5 6; do
   curl -s "$BASE/" | grep -qF "$want" && break
   [ "$i" = 6 ] && fail "index.html does not serve $want"
   sleep 10
 done
 curl -sf "$BASE$want" | grep -c 'tiles.sysdev.re' >/dev/null || fail "$want"
-block=$(curl -sf "$BASE/flow/meta.json" | grep -oE '"[0-9]+-[0-9]+"' | tr -d '"' | sed -n 200p)
-[ "$(curl -sf "$BASE/flow/$block.bin" | gunzip | wc -c)" = 196608 ] || fail "flow/$block.bin"
+read -r block bytes < <(curl -sf "$BASE/flow/meta.json" | jq -r '"\(.blocks[(.blocks | length) / 2 | floor]) \(3 * .block * .block)"')
+[ "$(curl -sf "$BASE/flow/$block.bin" | gunzip | wc -c)" = "$bytes" ] || fail "flow/$block.bin"
 code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/nope")
 [ "$code" = 404 ] || fail "/nope returned $code (expected 404)"
+terrain=$(jq -r .terrain "territories/$id/site.json")
+curl -sf -o /dev/null -r 0-126 "https://tiles.sysdev.re/terrain/$terrain.pmtiles" || fail "terrain $terrain"
 echo "smoke OK: $BASE"

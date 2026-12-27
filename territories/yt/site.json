@@ -1,0 +1,35 @@
+{
+  "name": "Mayotte",
+  "inName": "à Mayotte",
+  "ofName": "de Mayotte",
+  "land": "l’île",
+  "landHint": "Touchez un point de l’île",
+  "site": "https://ma-ravine-yt.sysdev.re",
+  "bounds": [
+    [
+      45.01,
+      -13.01
+    ],
+    [
+      45.31,
+      -12.63
+    ]
+  ],
+  "terrain": "mayotte",
+  "relief": {
+    "label": "IGN RGE ALTI",
+    "url": "https://geoservices.ign.fr/rgealti"
+  },
+  "top": 660,
+  "sea": "Océan Indien",
+  "water": "la mer",
+  "waterShort": "Mer",
+  "cell": 10,
+  "infiltration": [],
+  "flow": {
+    "epsg": 4471,
+    "utm": 38,
+    "south": true,
+    "block": 256
+  }
+}

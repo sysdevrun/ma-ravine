@@ -4,6 +4,7 @@
  */
 import type { DropPath } from './flow';
 import { fr, length } from './format';
+import { SITE } from './territory';
 
 const W = 320;
 const H = 72;
@@ -39,7 +40,7 @@ export function profile(p: DropPath, z: number[], target: ProbeTarget): HTMLElem
     el.innerHTML = `<div class="plot" role="slider" tabindex="0" aria-label="Profil d’altitude : situer un point du trajet sur la carte" aria-valuemin="0" aria-valuemax="${Math.round(total)}" aria-valuenow="0" aria-valuetext="Départ, ${fr(z[0]!)} m d’altitude">
         <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,${H} ${pts} ${W},${H}"/><polyline points="${pts}"/></svg>
         <div class="cursor" hidden><i></i></div></div>
-        <figcaption><span>Départ</span><output aria-live="off"></output><span>Océan</span></figcaption>`;
+        <figcaption><span>Départ</span><output aria-live="off"></output><span>${SITE.waterShort}</span></figcaption>`;
     const plot = el.querySelector<HTMLElement>('.plot')!;
     const cursor = el.querySelector<HTMLElement>('.cursor')!;
     const dot = cursor.querySelector('i')!;

@@ -1,0 +1,51 @@
+{
+  "name": "La Réunion",
+  "inName": "à La Réunion",
+  "ofName": "de La Réunion",
+  "land": "l’île",
+  "landHint": "Touchez un point de l’île",
+  "site": "https://ma-ravine.sysdev.re",
+  "bounds": [
+    [
+      55.2,
+      -21.4
+    ],
+    [
+      55.85,
+      -20.86
+    ]
+  ],
+  "terrain": "reunion",
+  "relief": {
+    "label": "IGN LiDAR HD",
+    "url": "https://geoservices.ign.fr/lidarhd"
+  },
+  "top": 3070,
+  "sea": "Océan Indien",
+  "water": "l’océan",
+  "waterShort": "Océan",
+  "cell": 10,
+  "infiltration": [
+    {
+      "box": [
+        55.67,
+        -21.3,
+        180,
+        -21.19
+      ],
+      "note": "Autour du volcan, la pluie s’infiltre surtout dans la lave : ce tracé est théorique."
+    }
+  ],
+  "flow": {
+    "epsg": 2975,
+    "utm": 40,
+    "south": true,
+    "extent": [
+      313500,
+      7633500,
+      380500,
+      7692500
+    ],
+    "block": 256
+  }
+}

@@ -4,6 +4,7 @@ import { openFlow, type DropPath } from './flow';
 import { fr, length } from './format';
 import { RavineMap } from './map';
 import { profile } from './profile';
+import { SITE } from './territory';
 
 const result = document.getElementById('result')!;
 let flow: ReturnType<typeof openFlow> | null = null;
@@ -22,8 +23,8 @@ getFlow().catch(() => {});
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
-/** Around the Piton de la Fournaise, rain mostly soaks into the lava. */
-const onVolcano = ([lon, lat]: [number, number]) => lon > 55.67 && lat < -21.19 && lat > -21.3;
+/** Where rain mostly soaks into the ground: lava, limestone. */
+const infiltration = ([lon, lat]: [number, number]) => SITE.infiltration.find(({ box: [w, s, e, n] }) => lon > w && lon < e && lat > s && lat < n)?.note;
 
 async function drop(lon: number, lat: number): Promise<void> {
     const mine = ++turn;
@@ -42,7 +43,7 @@ async function drop(lon: number, lat: number): Promise<void> {
         if (!p) {
             view.clear();
             history.replaceState(null, '', location.pathname);
-            result.innerHTML = '<p>Ce point n’est pas sur l’île. Touchez la terre ferme pour y faire tomber une goutte.</p>';
+            result.innerHTML = `<p>Ce point n’est pas sur ${SITE.land}. Touchez la terre ferme pour y faire tomber une goutte.</p>`;
             return;
         }
         history.replaceState(null, '', `#${lat.toFixed(5)},${lon.toFixed(5)}`);
@@ -62,13 +63,14 @@ async function drop(lon: number, lat: number): Promise<void> {
 function describe(p: DropPath, z?: number[]): void {
     const total = p.dist.at(-1)!;
     const steps = p.names.length
-        ? `<ol class="steps">${p.names.map((n) => `<li>${esc(n)}</li>`).join('')}<li class="sea">Océan Indien</li></ol>`
-        : '<p>La goutte rejoint l’océan sans passer par une ravine qui porte un nom.</p>';
+        ? `<ol class="steps">${p.names.map((n) => `<li>${esc(n)}</li>`).join('')}<li class="sea">${SITE.sea}</li></ol>`
+        : `<p>La goutte rejoint ${SITE.water} sans passer par une ravine qui porte un nom.</p>`;
     const facts = [`<div><dt>Distance</dt><dd>${length(total)}</dd></div>`, `<div><dt>Altitude de départ</dt><dd>${z ? `${fr(z[0]!)} m` : '…'}</dd></div>`].join('');
     const notes: string[] = [];
     if (p.cuts.length)
         notes.push('En pointillés, le tracé traverse un obstacle : rebord de cratère, remblai de route… En réalité, l’eau s’y infiltre, s’y accumule ou passe dessous.');
-    if (onVolcano(p.coords[0]!)) notes.push('Autour du volcan, la pluie s’infiltre surtout dans la lave : ce tracé est théorique.');
+    const soaks = infiltration(p.coords[0]!);
+    if (soaks) notes.push(soaks);
     result.innerHTML = `${steps}<dl>${facts}</dl><div class="profile"></div>${notes.map((n) => `<p class="note">${n}</p>`).join('')}`;
     if (!z) return;
     const chart = profile(p, z, view);
