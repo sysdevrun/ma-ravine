@@ -22,6 +22,8 @@ const ISLAND: [[number, number], [number, number]] = [
     [55.85, -20.86],
 ];
 const PATH = '#0a5fd8';
+/** The point chosen on the profile: same colour as --probe in styles.css. */
+const PROBE = '#e8590c';
 const EXAGGERATION = 1.3;
 
 function style(): StyleSpecification {
@@ -130,6 +132,7 @@ export class RavineMap {
                 map.addSource('path', { type: 'geojson', data: none });
                 map.addSource('cuts', { type: 'geojson', data: none });
                 map.addSource('ends', { type: 'geojson', data: none });
+                map.addSource('probe', { type: 'geojson', data: none });
                 map.addLayer({ id: 'path-casing', type: 'line', source: 'path', layout, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 5, 15, 11] } }, before);
                 map.addLayer({ id: 'path', type: 'line', source: 'path', layout, paint: { 'line-color': PATH, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 15, 6] } }, before);
                 map.addLayer({ id: 'cuts', type: 'line', source: 'cuts', paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 3, 15, 7], 'line-dasharray': [0.6, 0.6] } }, before);
@@ -144,6 +147,7 @@ export class RavineMap {
                         'circle-stroke-width': 2.5,
                     },
                 });
+                map.addLayer({ id: 'probe', type: 'circle', source: 'probe', paint: { 'circle-radius': 8, 'circle-color': PROBE, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 } });
                 resolve();
             });
         });
@@ -160,7 +164,20 @@ export class RavineMap {
 
     clear(): void {
         cancelAnimationFrame(this.frame);
-        for (const s of ['path', 'cuts', 'ends']) this.set(s, []);
+        for (const s of ['path', 'cuts', 'ends', 'probe']) this.set(s, []);
+    }
+
+    /** Shows the point chosen on the profile. `reveal` moves the map when it is off screen or under the panel. */
+    probe(at: [number, number] | null, reveal = false): void {
+        this.set('probe', at ? [point(at, 'probe')] : []);
+        if (!at || !reveal) return;
+        const { top, bottom, left, right } = this.padding() as Required<maplibregl.PaddingOptions>;
+        const { clientWidth: w, clientHeight: h } = this.map.getContainer();
+        const { x, y } = this.map.project(at);
+        if (x >= left && x <= w - right && y >= top && y <= h - bottom) return;
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // An offset, not a padding: MapLibre would keep the padding for the next moves.
+        this.map.easeTo({ center: at, offset: [(left - right) / 2, (top - bottom) / 2], duration: still ? 0 : 500 });
     }
 
     /** Marks the starting point while the path loads. */
