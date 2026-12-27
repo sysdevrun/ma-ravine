@@ -77,9 +77,6 @@ function profile(p: DropPath, z: number[]): string {
     return `<figure class="profile"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Profil d’altitude, de ${fr(z[0]!)} m au niveau de la mer"><polygon points="0,${H} ${pts.join(' ')} ${W},${H}"/><polyline points="${pts.join(' ')}"/></svg><figcaption><span>Départ</span><span>Océan</span></figcaption></figure>`;
 }
 
-// The map's attribution stays above the panel on phones.
-new ResizeObserver(([e]) => document.documentElement.style.setProperty('--panel-h', `${e!.target.clientHeight}px`)).observe(document.getElementById('app')!);
-
 function fromHash(): void {
     const m = /^#(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(location.hash);
     if (m) void drop(Number(m[2]), Number(m[1]));

@@ -31,17 +31,35 @@ body {
     height: 100%;
     background: var(--surface);
 }
+body {
+    display: flex;
+    flex-direction: column;
+}
+header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 20px;
+    padding: max(8px, env(safe-area-inset-top)) 16px 8px;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.875rem;
+}
+header .sources {
+    margin-left: auto;
+    color: var(--ink2);
+}
+/* The map and the panel share what the header leaves. */
 #map {
-    position: fixed;
-    inset: 0;
+    flex: 1;
+    min-height: 0;
 }
 .panel {
     position: fixed;
     z-index: 2;
-    top: 16px;
+    top: 56px;
     left: 16px;
     width: 352px;
-    max-height: calc(100dvh - 32px);
+    max-height: calc(100dvh - 72px);
     overflow-y: auto;
     padding: 16px;
     border-radius: 10px;
@@ -56,14 +74,14 @@ figure {
     margin: 0;
 }
 h1 {
-    font-size: 0.95rem;
-    font-weight: 600;
+    font-size: 1.05rem;
+    font-weight: 700;
     color: var(--water);
 }
 #result {
     display: grid;
     gap: 12px;
-    margin: 4px 0 12px;
+    margin: 0 0 12px;
 }
 .error {
     color: var(--error);
@@ -182,6 +200,13 @@ summary:focus-visible {
     color: #fff;
 }
 @media (max-width: 720px) {
+    header {
+        justify-content: space-between;
+    }
+    header .sources {
+        margin: 0;
+        font-size: 0.75rem;
+    }
     .panel {
         top: auto;
         left: 0;
@@ -192,8 +217,11 @@ summary:focus-visible {
         padding: 14px 16px max(14px, env(safe-area-inset-bottom));
         border-radius: 14px 14px 0 0;
     }
-    /* Attribution above the panel. */
-    #map .maplibregl-ctrl-bottom-right {
-        bottom: var(--panel-h, 42dvh);
+}
+/* The header takes two lines here. */
+@media (min-width: 721px) and (max-width: 880px) {
+    .panel {
+        top: 80px;
+        max-height: calc(100dvh - 96px);
     }
 }

@@ -30,7 +30,6 @@ function style(): StyleSpecification {
         url: `pmtiles://${TERRAIN}`,
         encoding: 'mapbox' as const,
         tileSize: 512,
-        attribution: 'Relief et ravines © <a href="https://geoservices.ign.fr/lidarhd">IGN</a>',
     };
     // The relief replaces the land use fills: keep the sea, the roads and the labels.
     const base = basemapLayers('osm', namedFlavor('light'), { lang: 'fr' }).filter((l) => l.type !== 'fill' || ['earth', 'water'].includes(l.id));
@@ -66,7 +65,6 @@ function style(): StyleSpecification {
             osm: {
                 type: 'vector',
                 url: `pmtiles://${TILES_URL}/osm/france.pmtiles`,
-                attribution: '<a href="https://protomaps.com">Protomaps</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
             },
         },
         layers: base,
@@ -105,6 +103,7 @@ const none: FeatureCollection = { type: 'FeatureCollection', features: [] };
 const line = (coordinates: [number, number][], properties = {}): Feature => ({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates } });
 const point = (coordinates: [number, number], kind: string): Feature => ({ type: 'Feature', properties: { kind }, geometry: { type: 'Point', coordinates } });
 
+/** The attributions required by the sources are in the page header, always visible (index.html). */
 export class RavineMap {
     readonly map: maplibregl.Map;
     readonly ready: Promise<void>;
@@ -115,7 +114,7 @@ export class RavineMap {
         const protocol = new Protocol();
         protocol.add(terrainArchive);
         maplibregl.addProtocol('pmtiles', protocol.tile);
-        const map = new maplibregl.Map({ container: el, style: style(), bounds: ISLAND, fitBoundsOptions: { padding: this.padding() }, attributionControl: { compact: true }, maxPitch: 75 });
+        const map = new maplibregl.Map({ container: el, style: style(), bounds: ISLAND, fitBoundsOptions: { padding: this.padding() }, attributionControl: false, maxPitch: 75 });
         this.map = map;
         map.getCanvas().style.cursor = 'crosshair';
         map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
