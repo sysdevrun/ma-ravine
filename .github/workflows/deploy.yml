@@ -1,7 +1,7 @@
 name: Test, build and deploy
 
 # Every push on main goes live. Pull requests are only tested and built: they get no AWS access.
-# The flow data (public/flow/) is computed by hand, see README.md, and committed.
+# The flow data (territories/*/flow/) is computed by hand, see README.md, and committed.
 
 on:
   push:
@@ -38,16 +38,21 @@ jobs:
           retention-days: 7
 
   deploy:
-    name: Deploy production
+    name: Deploy ${{ matrix.id }}
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The folders of territories/ that are ready to go live (terrain on tiles.sysdev.re).
+        id: [re, yt, mq]
     permissions:
       contents: read
       id-token: write # OIDC: short-lived AWS credentials, no access key stored
     environment:
       name: production
-      url: https://ma-ravine.sysdev.re
+      url: https://ma-ravine${{ matrix.id != 're' && format('-{0}', matrix.id) || '' }}.sysdev.re
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,9 +67,9 @@ jobs:
           aws-region: eu-west-3
           mask-aws-account-id: true
       - name: Deploy
-        run: scripts/deploy.sh
+        run: scripts/deploy.sh ${{ matrix.id }}
         env:
-          SITE_BUCKET: ${{ secrets.SITE_BUCKET }}
-          DISTRIBUTION_ID: ${{ secrets.DISTRIBUTION_ID }}
+          SITE_BUCKET: ${{ matrix.id == 're' && secrets.SITE_BUCKET || secrets[format('SITE_BUCKET_{0}', matrix.id)] }}
+          DISTRIBUTION_ID: ${{ matrix.id == 're' && secrets.DISTRIBUTION_ID || secrets[format('DISTRIBUTION_ID_{0}', matrix.id)] }}
       - name: Smoke test
-        run: scripts/smoke.sh https://ma-ravine.sysdev.re
+        run: scripts/smoke.sh ${{ matrix.id }}

@@ -6,8 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "build": "scripts/build.sh",
     "test": "vitest run",
     "screens": "node scripts/screens.mjs"
   },

@@ -1,11 +1,14 @@
 /**
- * Follows a droplet on the precomputed directions of public/flow/ (built by scripts/flow/flow.py,
+ * Follows a droplet on the precomputed directions of territories/<id>/flow/ (built by scripts/flow/flow.py,
  * which documents the format). Only the blocks crossed by the path are needed; the ones it will
  * probably cross are asked for together (scripts/flow/predict.py), as each request can take long.
  */
-import { toLonLat, toUtm } from './projection';
+import { toLonLat, toUtm, type Zone } from './projection';
 
 export interface FlowMeta {
+    /** UTM zone and hemisphere of the grid. Absent for La Réunion (40 south). */
+    utm?: number;
+    south?: boolean;
     x0: number;
     y0: number;
     cell: number;
@@ -28,6 +31,7 @@ export interface DropPath {
     /** Named watercourses in the order the droplet reaches them. */
     names: string[];
 }
+export const zone = (m: FlowMeta): Zone => ({ utm: m.utm ?? 40, south: m.south ?? true });
 export type LoadBlock = (key: string) => Promise<Uint8Array>;
 
 // E SE S SW W NW N NE
@@ -45,6 +49,7 @@ const SNAP = 4;
 export class Flow {
     /** Position of each block in `meta.blocks`. */
     private readonly known: Map<string, number>;
+    private readonly zone: Zone;
     private readonly loaded = new Map<string, Uint8Array>();
     private readonly cache = new Map<string, Promise<Uint8Array>>();
 
@@ -52,6 +57,7 @@ export class Flow {
         readonly meta: FlowMeta,
         private readonly load: LoadBlock,
     ) {
+        this.zone = zone(meta);
         this.known = new Map(meta.blocks.map((key, i) => [key, i]));
     }
 
@@ -105,7 +111,7 @@ export class Flow {
      */
     async path(lon: number, lat: number, onProgress?: (p: DropPath) => void): Promise<DropPath | null> {
         const { x0, y0, cell, rows, cols } = this.meta;
-        const [x, y] = toUtm(lon, lat);
+        const [x, y] = toUtm(lon, lat, this.zone);
         const r0 = Math.floor((y0 - y) / cell);
         const c0 = Math.floor((x - x0) / cell);
         this.prefetch(this.key(r0, c0));
@@ -149,7 +155,7 @@ export class Flow {
             else cuts.push([Math.max(0, i - 1), Math.min(i + 1, cut.length - 1)]);
         });
         return {
-            coords: smooth.map(([a, b]) => toLonLat(a, b)),
+            coords: smooth.map(([a, b]) => toLonLat(a, b, this.zone)),
             dist,
             cuts: cuts.filter(([a, b]) => b - a > MIN_CUT_CELLS),
             names: runs.filter((q) => q.cells >= MIN_NAME_CELLS).map((q) => this.meta.names[q.name]!),

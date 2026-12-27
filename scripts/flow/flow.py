@@ -1,14 +1,17 @@
-"""Flow data of the site: public/flow/{row}-{col}.bin, public/flow/meta.json.
+"""Flow data of a site: territories/<id>/flow/{row}-{col}.bin and meta.json.
 
-Usage: flow.py <dem5.tif> <BD TOPO data folder (the one holding ADMINISTRATIF/ and HYDROGRAPHIE/)>
+Usage: flow.py <territory> <dem.tif> <BD TOPO data folder (the one holding ADMINISTRATIF/ and HYDROGRAPHIE/)>
 
-D8 directions on a 10 m grid (EPSG:2975, mean of the 5 m DEM made by dem.sh): every land cell
-drains to the sea. Priority-flood from the coast gives a flood tree, closed depressions are
+D8 directions on a 10 m grid (20 m in Guyane; UTM, mean of the terrain model made by dem.sh): every land
+cell drains to the sea. Priority-flood from the coast gives a flood tree, closed depressions are
 breached by carving along that tree, then each cell points to its steepest lower neighbour, or to
 its flood parent where none is lower. (carved z, flood order) decreases at each step: no loop.
-Each 256 x 256 block is gzipped: one byte per cell for the direction, then two planes (low byte,
-high byte) for the number of the named watercourse (BD TOPO) the cell belongs to, 0 = none.
-  direction: 0..7 = E SE S SW W NW N NE, 8 = coast (next step is the sea), 15 = sea,
+With a noisy terrain model (`noisy`), the small hollows are filled first instead of carved.
+Where the territory has a land border (`landBorder`), water only leaves by the shoreline of BD TOPO: a
+border river is followed in its French half.
+Each block of 256 x 256 cells (`block` in meta.json) is gzipped: one byte per cell for the direction, then
+two planes (low byte, high byte) for the number of the named watercourse (BD TOPO) the cell belongs to, 0 = none.
+  direction: 0..7 = E SE S SW W NW N NE, 8 = coast (next step is the sea), 15 = sea or abroad,
   +16 where the path was cut more than CUT_M below the real ground (crater rim, embankment...).
 """
 import gzip, json, os, shutil, sys, time
@@ -16,11 +19,18 @@ import numpy as np, numba as nb, rasterio, shapefile, shapely
 from rasterio.features import rasterize
 from shapely import STRtree
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/flow')
-BLOCK = 256
+TERRITORY, DEM, TOPO = sys.argv[1:4]
+HOME = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../territories', TERRITORY)
+OUT = HOME + '/flow'
+with open(HOME + '/site.json') as f: SITE = json.load(f)
+CELL, CONF = SITE['cell'], SITE['flow']
+BLOCK = CONF['block']
+SMALL_KM2 = 0.1  # with a noisy terrain model: hollows up to this size are filled
+WIDE_KM2 = 0.1  # a water surface this large is a wide river
+SHORE_M = 150  # with a land border: how far from the BD TOPO shoreline a cell may still reach the sea
 CUT_M = 5.0
 NAME_MIN_UPSTREAM_KM2 = 0.05  # a cell takes a watercourse's name only if this much land drains through it
-NAME_MAX_M = 30.0
+NAME_MAX_M = 30.0  # for 10 m cells
 T0 = time.time()
 def log(*a): print(f"[{time.time()-T0:6.1f}s]", *a, flush=True)
 
@@ -28,8 +38,8 @@ DR=np.array([0,1,1,1,0,-1,-1,-1]); DC=np.array([1,1,0,-1,-1,-1,0,1])  # bits 1,2
 DL=np.array([1,2**.5]*4,dtype=np.float32)
 
 @nb.njit
-def flood(z,sea):
-    """z: raw elevation; sea: mask. Returns parent dir (0..7, 255 sea, 8 outlet) and flood order."""
+def flood(z,sea,shore):
+    """z: raw elevation; sea: mask; shore: where water may reach the sea. Returns parent dir (0..7, 255 sea, 8 outlet) and flood order."""
     R,C=z.shape; par=np.full((R,C),255,np.uint8); n=0
     for i in range(R*C):
         if not sea.flat[i]: n+=1
@@ -39,7 +49,7 @@ def flood(z,sea):
     done=np.zeros((R,C),np.bool_)
     for r in range(R):
         for c in range(C):
-            if sea[r,c]: continue
+            if sea[r,c] or not shore[r,c]: continue
             coast=False
             for d in range(8):
                 y=r+DR[d]; x=c+DC[d]
@@ -77,6 +87,35 @@ def flood(z,sea):
                 else: break
             hz[j]=v; hs[j]=q; hi[j]=y*C+x
     return par,order[:k]
+
+@nb.njit
+def raise_pits(z,par,order,small,share):
+    """Lifts the bottom of the hollows, in place: one of at most `small` cells is filled to its rim, a larger
+    one keeps its floor but its lowest `share` of cells. A few cells far too low (noise of the terrain model on
+    a river) would otherwise have the whole river downstream carved to their level."""
+    R,C=z.shape; level=np.full((R,C),-np.inf,np.float32); filled=0; lifted=0
+    for i in order:
+        r=i//C; c=i%C; d=par[r,c]; v=z[r,c]
+        level[r,c]=v if d==8 else max(v,level[r+DR[d],c+DC[d]])
+    stack=np.empty(1<<20,np.int32)
+    for start in order:
+        if level.flat[start]<=z.flat[start]: continue
+        n=1; k=0; stack[0]=start; rim=level.flat[start]; level.flat[start]=-np.inf
+        while k<n:                       # breadth first: stack[:n] ends up holding the hollow
+            r=stack[k]//C; c=stack[k]%C; k+=1
+            for d in range(8):
+                y=r+DR[d]; x=c+DC[d]
+                if y<0 or x<0 or y>=R or x>=C or level[y,x]<=z[y,x]: continue
+                rim=max(rim,level[y,x]) if n<small else rim
+                if n==stack.size: stack=np.append(stack,np.empty_like(stack))
+                stack[n]=y*C+x; n+=1; level[y,x]=-np.inf
+        low=np.empty(n,np.float32)
+        for k in range(n): low[k]=z.flat[stack[k]]
+        if n<=small: floor=rim; filled+=1
+        else: floor=np.sort(low)[int(n*share)]; lifted+=1
+        for k in range(n):
+            if low[k]<floor: z.flat[stack[k]]=floor
+    return filled,lifted
 
 @nb.njit
 def carve(z,par,order):
@@ -131,36 +170,61 @@ def shapes(path, **kw):
         if q.shape.shapeType and q.shape.points:
             yield shapely.force_2d(shapely.geometry.shape(q.shape.__geo_interface__)), q.record.as_dict()
 
-dem, topo = sys.argv[1:3]
-with rasterio.open(dem) as ds:
-    z5 = ds.read(1); tr = ds.transform
-    island = shapely.union_all([g for g, _ in shapes(topo + '/ADMINISTRATIF/COMMUNE.shp')])
-    # The LiDAR mosaic holds a strip of sea surface: whatever is outside the communes is sea.
-    inside = rasterize([island], out_shape=z5.shape, transform=tr, all_touched=True).astype(bool)
-s5 = ~inside
-assert not (inside & (z5 < -9000)).any(), 'holes in the DEM'
-R, C = z5.shape[0] // 2, z5.shape[1] // 2
-w = inside.astype(np.uint8).reshape(R, 2, C, 2).sum((1, 3))
-q = np.where(s5, 0, z5).astype(np.float32).reshape(R, 2, C, 2).sum((1, 3))
-sea = w < 2
-raw = (q / np.maximum(w, 1)).astype(np.float32); del w, q, z5, s5, inside
-log('10 m grid', raw.shape, 'land km2', (~sea).sum() / 1e4)
+with rasterio.open(DEM) as ds:
+    tr = ds.transform; R, C = ds.height // 2, ds.width // 2; assert tr.a == CELL / 2
+    land = shapely.union_all([g for g, _ in shapes(TOPO + '/ADMINISTRATIF/COMMUNE.shp')])
+    raw = np.zeros((R, C), np.float32); sea = np.ones((R, C), np.bool_); holes = 0
+    for r0 in range(0, R, 1024):   # by strips: Guyane does not fit in memory at half the cell size
+        n = min(1024, R - r0); win = rasterio.windows.Window(0, 2 * r0, 2 * C, 2 * n)
+        z5 = ds.read(1, window=win)
+        # The terrain model holds a strip of sea surface: whatever is outside the communes is sea.
+        inside = rasterize([land], out_shape=z5.shape, transform=ds.window_transform(win), all_touched=True).astype(bool)
+        void = inside & (z5 < -100); holes += int(void.sum()); inside &= ~void
+        w = inside.astype(np.uint8).reshape(n, 2, C, 2).sum((1, 3))
+        q = np.where(inside, z5, 0).astype(np.float32).reshape(n, 2, C, 2).sum((1, 3))
+        sea[r0:r0 + n] = w < 2; raw[r0:r0 + n] = q / np.maximum(w, 1)
+del w, q, z5, inside, void
+KM2 = (CELL / 1000) ** 2
+log(f'{CELL} m grid', raw.shape, 'land km2', round((~sea).sum() * KM2), 'land without elevation, taken as sea, km2:', round(holes * KM2 / 4, 3))
+grid = tr * rasterio.Affine.scale(2)
+shore = np.ones((R, C), np.bool_)
+if CONF.get('landBorder'):
+    line = shapely.union_all([g for g, _ in shapes(TOPO + '/HYDROGRAPHIE/LIMITE_TERRE_MER.shp')])
+    shore = rasterize([shapely.buffer(line, SHORE_M)], out_shape=(R, C), transform=grid, all_touched=True).astype(bool)
 
 z = raw.copy()
-par, order = flood(z, sea); assert order.size == (~sea).sum(), 'cells not reached by the flood'
+par, order = flood(z, sea, shore)
+lost = (par == 255) & ~sea
+if lost.any():   # only behind a land border: scraps cut off by the border line
+    log('land with no way to the sea, left out, km2:', round(lost.sum() * KM2, 2)); assert CONF.get('landBorder') and lost.mean() < 1e-3; sea |= lost
+if CONF.get('noisy'):   # RGE ALTI under the forest: remove the false pits, then start again
+    log('hollows filled, large ones kept', raise_pits(raw, par, order, round(SMALL_KM2 / KM2), 0.1))
+    z = raw.copy(); par, order = flood(z, sea, shore)
+del shore
 carve(z, par, order); d8 = directions(z, par, sea); acc, seen = accumulate(d8)
 assert seen == (~sea).sum(), 'loops in the directions'
 cut = (raw - z > CUT_M) & ~sea
 log('directions done, cells cut by more than', CUT_M, 'm:', int(cut.sum()))
 
 geoms, names = [], []
-for g, a in shapes(topo + '/HYDROGRAPHIE/TRONCON_HYDROGRAPHIQUE.shp'):
+for g, a in shapes(TOPO + '/HYDROGRAPHIE/TRONCON_HYDROGRAPHIQUE.shp'):
     if a['NOM_C_EAU']: geoms.append(g); names.append(a['NOM_C_EAU'])
 table = [''] + sorted(set(names)); num = {n: i for i, n in enumerate(table)}
-cells = np.flatnonzero(acc.ravel() >= NAME_MIN_UPSTREAM_KM2 * 1e4)
-x = tr.c + (cells % C + .5) * 10; y = tr.f - (cells // C + .5) * 10
-i, d = STRtree(geoms).query_nearest(shapely.points(x, y), max_distance=NAME_MAX_M, return_distance=True, all_matches=False)
-name = np.zeros(R * C, np.uint16); name[cells[i[0]]] = [num[names[k]] for k in i[1]]; name = name.reshape(R, C)
+cells = np.flatnonzero(acc.ravel() >= NAME_MIN_UPSTREAM_KM2 / KM2)
+number = np.array([num[n] for n in names], np.uint16); tree = STRtree(geoms); name = np.zeros(R * C, np.uint16)
+for part in np.array_split(cells, cells.size // 1_000_000 + 1):
+    x = tr.c + (part % C + .5) * CELL; y = tr.f - (part // C + .5) * CELL
+    i = tree.query_nearest(shapely.points(x, y), max_distance=NAME_MAX_M * CELL / 10, all_matches=False)
+    name[part[i[0]]] = number[i[1]]
+name = name.reshape(R, C)
+if CONF.get('wideRivers'):   # hundreds of metres across: near a mouth, the closest line is often the tributary's
+    # The surfaces carry no name: each takes the one of the longest named line inside it.
+    wide = [g for g, a in shapes(TOPO + '/HYDROGRAPHIE/SURFACE_HYDROGRAPHIQUE.shp') if a['NATURE'] == 'Ecoulement naturel' and g.area > WIDE_KM2 * 1e6]; inside = {}
+    for k, j in zip(*STRtree(wide).query(geoms, predicate='intersects')):
+        by = inside.setdefault(j, {}); by[number[k]] = by.get(number[k], 0) + shapely.intersection(geoms[k], wide[j]).length
+    log('named wide surfaces', len(inside), 'of', len(wide))
+    over = rasterize([(wide[j], int(max(by, key=by.get))) for j, by in inside.items()], out_shape=(R, C), transform=grid, dtype=np.uint16)
+    over[acc < NAME_MIN_UPSTREAM_KM2 / KM2] = 0; name = np.where(over > 0, over, name); del over
 log('named cells', int((name > 0).sum()), 'names', len(table) - 1)
 
 code = np.where(sea, 15, d8).astype(np.uint8) | (cut.astype(np.uint8) << 4)
@@ -176,5 +240,7 @@ for r in range(-(-R // BLOCK)):
         with open(f'{OUT}/{r}-{c}.bin', 'wb') as f: f.write(gz)
         blocks.append(f'{r}-{c}'); total += len(gz)
 with open(f'{OUT}/meta.json', 'w') as f:
-    json.dump(dict(x0=tr.c, y0=tr.f, cell=10, rows=R, cols=C, block=BLOCK, cutM=CUT_M, blocks=blocks, names=table), f, ensure_ascii=False, separators=(',', ':'))
+    json.dump(dict(utm=CONF['utm'], south=CONF['south'], x0=tr.c, y0=tr.f, cell=CELL, rows=R, cols=C, block=BLOCK, cutM=CUT_M, blocks=blocks, names=table), f, ensure_ascii=False, separators=(',', ':'))
+if len(sys.argv) > 4:   # for check.py
+    np.savez(sys.argv[4], acc=acc, sea=sea, cut=cut)
 log(len(blocks), 'blocks', round(total / 1e6, 2), 'MB')

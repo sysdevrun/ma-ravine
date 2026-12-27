@@ -1,10 +1,19 @@
-// Screenshots at 1280 and 390 px into screens/: home, a click, a closed crater, 3D.
+// Screenshots at 1280 and 390 px into screens/: home, two droplets, 3D. VITE_TERRITORY as for the dev server.
 // Usage: npm run dev (other terminal), then npm run screens; BASE=https://ma-ravine.sysdev.re for production.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE ?? 'http://localhost:5184';
-const PAGES = { home: '', mafate: '#-21.08050,55.42130', volcan: '#-21.24450,55.71350', relief: '#-21.13430,55.47170' };
+const id = process.env.VITE_TERRITORY ?? 're';
+// The first droplet is also shown in 3D.
+const DROPS = {
+    re: { mafate: '#-21.08050,55.42130', volcan: '#-21.24450,55.71350' },
+    gp: { soufriere: '#16.04000,-61.67000', grandsfonds: '#16.24000,-61.47000' },
+    mq: { pelee: '#14.80000,-61.15000', lamentin: '#14.66000,-60.98000' },
+    yt: { combani: '#-12.78000,45.14000', sud: '#-12.95000,45.13000' },
+    gf: { saul: '#3.62000,-53.21000', maripasoula: '#3.64000,-54.03000' },
+}[id];
+const PAGES = { home: '', ...DROPS, relief: Object.values(DROPS)[0] };
 mkdirSync('screens', { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 for (const [width, height, colorScheme] of [[1280, 850, 'light'], [390, 844, 'light'], [390, 844, 'dark']]) {
@@ -16,7 +25,7 @@ for (const [width, height, colorScheme] of [[1280, 850, 'light'], [390, 844, 'li
         if (hash) await page.waitForSelector('.profile polyline', { timeout: 60_000 });
         if (name === 'relief') await page.click('.relief');
         await page.waitForTimeout(16000);
-        const file = `screens/${name}-${width}-${colorScheme}.png`;
+        const file = `screens/${id}-${name}-${width}-${colorScheme}.png`;
         await page.screenshot({ path: file });
         console.log(file, (await page.locator('#result').innerText()).replace(/\s+/g, ' ').slice(0, 160));
         await page.close();

@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="Où va l’eau de pluie ? Touchez un point de La Réunion et suivez une goutte d’eau, de ravine en rivière, jusqu’à l’océan." />
+    <meta name="description" content="Où va l’eau de pluie ? Touchez un point {{ofName}} et suivez une goutte d’eau, de ravine en rivière, jusqu’à {{water}}." />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>Ma ravine · le chemin d’une goutte d’eau à La Réunion</title>
+    <title>Ma ravine · le chemin d’une goutte d’eau {{inName}}</title>
   </head>
   <body>
     <header>
@@ -14,21 +14,21 @@
       <p>Réalisé par <a href="https://www.sys-dev-run.fr/">SysDevRun</a></p>
       <p class="sources">
         Données :
-        <a href="https://geoservices.ign.fr/lidarhd">IGN LiDAR HD</a>,
+        <a href="{{relief.url}}">{{relief.label}}</a>,
         <a href="https://geoservices.ign.fr/bdtopo">IGN BD TOPO</a>,
         <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>,
         <a href="https://protomaps.com">Protomaps</a>
       </p>
     </header>
-    <div id="map" aria-label="Carte du relief de La Réunion"></div>
+    <div id="map" aria-label="Carte du relief {{ofName}}"></div>
     <main id="app" class="panel">
       <div id="result" aria-live="polite">
-        <p>Touchez un point de l’île : une goutte d’eau y tombe et suit le relief jusqu’à l’océan.</p>
+        <p>{{landHint}} : une goutte d’eau y tombe et suit le relief jusqu’à {{water}}.</p>
       </div>
       <details>
         <summary>D’où vient ce tracé ?</summary>
         <p>
-          Les pentes sont calculées tous les 10 m à partir du relief IGN LiDAR HD. À chaque pas, la goutte
+          Les pentes sont calculées tous les {{cell}} m à partir du relief {{relief.label}}. À chaque pas, la goutte
           prend la descente la plus forte. Les noms des ravines viennent de la BD TOPO de l’IGN.
         </p>
         <p>

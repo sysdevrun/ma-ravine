@@ -1,0 +1,28 @@
+/** The territory this site is built for: territories/<id>/site.json, chosen by VITE_TERRITORY (vite.config.ts). */
+export interface Site {
+    name: string;
+    /** "à La Réunion", "en Guadeloupe". */
+    inName: string;
+    ofName: string;
+    /** How the land is called in "Ce point n’est pas sur …". */
+    land: string;
+    landHint: string;
+    site: string;
+    /** First view: south-west and north-east corners. */
+    bounds: [[number, number], [number, number]];
+    /** Name of the terrain archive on tiles.sysdev.re. */
+    terrain: string;
+    relief: { label: string; url: string };
+    /** Highest elevation (m): the relief tints are spread up to it. */
+    top: number;
+    /** Last step of a path. */
+    sea: string;
+    /** The sea in a sentence ("l’océan") and as a label. */
+    water: string;
+    waterShort: string;
+    cell: number;
+    /** Where rain mostly soaks in: west, south, east, north, and the note to show. */
+    infiltration: { box: [number, number, number, number]; note: string }[];
+}
+declare const __SITE__: Site;
+export const SITE = __SITE__;

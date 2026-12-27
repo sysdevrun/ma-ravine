@@ -1,0 +1,54 @@
+{
+  "name": "Guadeloupe",
+  "inName": "en Guadeloupe",
+  "ofName": "de la Guadeloupe",
+  "land": "l’île",
+  "landHint": "Touchez un point de la terre ferme",
+  "site": "https://ma-ravine-gp.sysdev.re",
+  "bounds": [
+    [
+      -61.83,
+      15.82
+    ],
+    [
+      -60.98,
+      16.53
+    ]
+  ],
+  "terrain": "guadeloupe",
+  "relief": {
+    "label": "IGN LiDAR HD",
+    "url": "https://geoservices.ign.fr/lidarhd"
+  },
+  "top": 1467,
+  "sea": "La mer",
+  "water": "la mer",
+  "waterShort": "Mer",
+  "cell": 10,
+  "infiltration": [
+    {
+      "box": [
+        -61.55,
+        16.17,
+        -60.9,
+        16.55
+      ],
+      "note": "Ici, le sol est surtout calcaire : une grande partie de la pluie s’y infiltre, ce tracé est théorique."
+    },
+    {
+      "box": [
+        -61.36,
+        15.84,
+        -61.17,
+        16.03
+      ],
+      "note": "Ici, le sol est surtout calcaire : une grande partie de la pluie s’y infiltre, ce tracé est théorique."
+    }
+  ],
+  "flow": {
+    "epsg": 5490,
+    "utm": 20,
+    "south": false,
+    "block": 256
+  }
+}

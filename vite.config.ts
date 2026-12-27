@@ -1,6 +1,45 @@
+import { cpSync, createReadStream, existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import type { Site } from './src/territory';
+
+/** One site per territory: VITE_TERRITORY=gp npm run dev. */
+const id = process.env.VITE_TERRITORY ?? 're';
+const home = join(import.meta.dirname, 'territories', id);
+if (!/^[a-z]{2}$/.test(id) || !existsSync(home)) throw new Error(`Unknown territory ${id}`);
+const site = JSON.parse(readFileSync(join(home, 'site.json'), 'utf8')) as Site;
+
+/** Fills the {{field}} of index.html and serves the territory's flow data under /flow/. */
+function territory(): Plugin {
+    let out = 'dist';
+    return {
+        name: 'territory',
+        configResolved: (c) => void (out = c.build.outDir),
+        transformIndexHtml: {
+            order: 'pre',
+            handler: (html) =>
+                html.replace(/\{\{([\w.]+)\}\}/g, (_, path: string) => {
+                    const v = path.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], site);
+                    if (v === undefined) throw new Error(`index.html: no ${path} in ${id}/site.json`);
+                    return String(v);
+                }),
+        },
+        configureServer(server) {
+            server.middlewares.use('/flow', (req, res, next) => {
+                const name = /^\/([\w-]+\.(?:bin|json))(?:\?|$)/.exec(req.url ?? '')?.[1];
+                const file = name && join(home, 'flow', name);
+                if (!file || !existsSync(file)) return next();
+                createReadStream(file).pipe(res);
+            });
+        },
+        closeBundle: () => cpSync(join(home, 'flow'), join(import.meta.dirname, out, 'flow'), { recursive: true }),
+    };
+}
 
 export default defineConfig({
+    plugins: [territory()],
+    define: { __SITE__: JSON.stringify(site) },
     // Any localhost port is allowed by the CORS rules of tiles.sysdev.re.
     server: { port: 5184 },
     build: { outDir: 'dist', target: 'es2022', chunkSizeWarningLimit: 2000 },

@@ -1,17 +1,17 @@
-"""Blocks a droplet is likely to cross, for each starting block: the "next" lists of public/flow/meta.json.
+"""Blocks a droplet is likely to cross, for each starting block: the "next" lists of flow/meta.json.
 
-Usage: predict.py   (after flow.py; reads and updates public/flow/, no other input)
+Usage: predict.py <territory>   (after flow.py; reads and updates territories/<id>/flow/, no other input)
 
-Every 10 m land cell is followed to the sea. For each block, "next" (same order as "blocks") lists
+Every land cell is followed to the sea. For each block, "next" (same order as "blocks") lists
 the indices of the other blocks crossed by at least MIN_SHARE of the droplets that start in it, the
 most likely first. The site loads them together instead of discovering them one by one; a block
 missing from the list is still loaded when the path reaches it, so the lists never change a path.
 """
-import gzip, json, os
+import gzip, json, os, sys
 import numpy as np, numba as nb
 from numba.typed import Dict
 
-DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/flow')
+DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../territories', sys.argv[1], 'flow')
 MIN_SHARE = 0.05
 COAST, SEA = 8, 15
 DR = np.array([0, 1, 1, 1, 0, -1, -1, -1]); DC = np.array([1, 1, 0, -1, -1, -1, 0, 1])

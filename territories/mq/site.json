@@ -1,0 +1,35 @@
+{
+  "name": "Martinique",
+  "inName": "en Martinique",
+  "ofName": "de la Martinique",
+  "land": "l’île",
+  "landHint": "Touchez un point de l’île",
+  "site": "https://ma-ravine-mq.sysdev.re",
+  "bounds": [
+    [
+      -61.24,
+      14.38
+    ],
+    [
+      -60.8,
+      14.89
+    ]
+  ],
+  "terrain": "martinique",
+  "relief": {
+    "label": "IGN RGE ALTI",
+    "url": "https://geoservices.ign.fr/rgealti"
+  },
+  "top": 1397,
+  "sea": "La mer",
+  "water": "la mer",
+  "waterShort": "Mer",
+  "cell": 10,
+  "infiltration": [],
+  "flow": {
+    "epsg": 5490,
+    "utm": 20,
+    "south": false,
+    "block": 256
+  }
+}
