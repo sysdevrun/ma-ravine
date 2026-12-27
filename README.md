@@ -1,7 +1,8 @@
 # Ma ravine
 
 Map of La Réunion with the IGN LiDAR HD terrain. A click drops a water droplet, which runs down to
-the sea: path, named ravines and rivers in order, distance, elevation profile. https://ma-ravine.sysdev.re
+the sea: path, named ravines and rivers in order, distance, elevation profile (point at it to find the
+place on the map). https://ma-ravine.sysdev.re
 
 Static site (Vite, TypeScript, MapLibre), no backend. `/#<lat>,<lon>` opens a given droplet.
 

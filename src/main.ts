@@ -1,7 +1,9 @@
 import './styles.css';
 import { elevations } from './elevation';
 import { openFlow, type DropPath } from './flow';
+import { fr, length } from './format';
 import { RavineMap } from './map';
+import { profile } from './profile';
 
 const result = document.getElementById('result')!;
 let flow: ReturnType<typeof openFlow> | null = null;
@@ -19,8 +21,6 @@ let turn = 0;
 getFlow().catch(() => {});
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-const fr = (v: number, digits = 0) => v.toLocaleString('fr-FR', { maximumFractionDigits: digits });
-const length = (m: number) => (m < 1000 ? `${fr(Math.round(m / 10) * 10)} m` : `${fr(m / 1000, 1)} km`);
 
 /** Around the Piton de la Fournaise, rain mostly soaks into the lava. */
 const onVolcano = ([lon, lat]: [number, number]) => lon > 55.67 && lat < -21.19 && lat > -21.3;
@@ -69,19 +69,12 @@ function describe(p: DropPath, z?: number[]): void {
     if (p.cuts.length)
         notes.push('En pointillés, le tracé traverse un obstacle : rebord de cratère, remblai de route… En réalité, l’eau s’y infiltre, s’y accumule ou passe dessous.');
     if (onVolcano(p.coords[0]!)) notes.push('Autour du volcan, la pluie s’infiltre surtout dans la lave : ce tracé est théorique.');
-    result.innerHTML = `${steps}<dl>${facts}</dl>${z ? profile(p, z) : '<div class="profile"></div>'}${notes.map((n) => `<p class="note">${n}</p>`).join('')}`;
-}
-
-/** Elevation profile, from the click (left) to the sea (right). */
-function profile(p: DropPath, z: number[]): string {
-    const total = p.dist.at(-1)!;
-    if (total < 50) return '';
-    const W = 320;
-    const H = 72;
-    const top = Math.max(10, ...z);
-    const every = Math.max(1, Math.floor(z.length / 300));
-    const pts = z.flatMap((v, i) => (i % every === 0 || i === z.length - 1 ? [`${((p.dist[i]! / total) * W).toFixed(1)},${(H - (v / top) * (H - 4)).toFixed(1)}`] : []));
-    return `<figure class="profile"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Profil d’altitude, de ${fr(z[0]!)} m au niveau de la mer"><polygon points="0,${H} ${pts.join(' ')} ${W},${H}"/><polyline points="${pts.join(' ')}"/></svg><figcaption><span>Départ</span><span>Océan</span></figcaption></figure>`;
+    result.innerHTML = `${steps}<dl>${facts}</dl><div class="profile"></div>${notes.map((n) => `<p class="note">${n}</p>`).join('')}`;
+    if (!z) return;
+    const chart = profile(p, z, view);
+    const place = result.querySelector('.profile')!;
+    if (chart) place.replaceWith(chart);
+    else place.remove();
 }
 
 function fromHash(): void {
