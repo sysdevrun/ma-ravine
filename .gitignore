@@ -1,0 +1,7 @@
+node_modules/
+dist/
+work/
+screens/
+.env.local
+.DS_Store
+__pycache__/

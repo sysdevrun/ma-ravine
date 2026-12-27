@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Où va l’eau de pluie ? Touchez un point de La Réunion et suivez une goutte d’eau, de ravine en rivière, jusqu’à l’océan." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Ma ravine · le chemin d’une goutte d’eau à La Réunion</title>
+  </head>
+  <body>
+    <div id="map" aria-label="Carte du relief de La Réunion"></div>
+    <main id="app" class="panel">
+      <h1>Ma ravine</h1>
+      <div id="result" aria-live="polite">
+        <p>Touchez un point de l’île : une goutte d’eau y tombe et suit le relief jusqu’à l’océan.</p>
+      </div>
+      <details>
+        <summary>D’où vient ce tracé ?</summary>
+        <p>
+          Les pentes sont calculées tous les 10 m à partir du relief IGN LiDAR HD. À chaque pas, la goutte
+          prend la descente la plus forte. Les noms des ravines viennent de la BD TOPO de l’IGN.
+        </p>
+        <p>
+          C’est un chemin théorique : ni l’infiltration, ni les canalisations, ni les crues ne sont prises en
+          compte. Ne l’utilisez pas pour évaluer un risque d’inondation.
+        </p>
+        <p><a href="https://github.com/sysdevrun/ma-ravine">Code source</a></p>
+      </details>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
