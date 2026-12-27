@@ -10,12 +10,17 @@ Static site (Vite, TypeScript, MapLibre), no backend. `/#<lat>,<lon>` opens a gi
 | What | From |
 |---|---|
 | Relief (tint, hillshade, 3D, profile), base map | `terrain/reunion.pmtiles` and `osm/france.pmtiles` of https://tiles.sysdev.re |
-| Flow directions and watercourse names, 7.3 MB, about 5 small files per click | `public/flow/`, committed |
+| Flow directions and watercourse names, 7.3 MB, about 10 small files per click | `public/flow/`, committed |
 
 Walking downhill on the terrain itself does not work (9,916 of 10,000 test droplets got stuck in a
 small hollow), so the directions are computed beforehand by `scripts/flow/flow.py`, whose header
 documents the method and the format. Hollows are drained by cutting through their lowest rim; where
 the cut is deeper than 5 m over more than 50 m, the site draws the path dashed with a note.
+
+The path crosses 6 blocks on average, up to 20, and each one tells which comes next. To avoid as many
+round trips, `scripts/flow/predict.py` follows a droplet from every cell and lists, for each block, those
+that at least 5 % of its droplets cross; a click loads them together. 97 % of the droplets then find all
+their blocks at once, for about 80 kB loaded in excess. The path is drawn as the blocks arrive.
 
 Limits: no infiltration (strong on the volcano), no pipes, no culverts, 10 m cells. Where at least
 5 km² drains through, 90 % of the network is within 25 m of a BD TOPO watercourse.
@@ -30,6 +35,7 @@ gdalbuildvrt work/mosaic.vrt <tiles>/*.tif
 pip install -r scripts/flow/requirements.txt
 scripts/flow/dem.sh work/mosaic.vrt work/dem5.tif
 python scripts/flow/flow.py work/dem5.tif <BD TOPO data folder>
+python scripts/flow/predict.py
 npm test
 ```
 

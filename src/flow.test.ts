@@ -38,6 +38,29 @@ describe('droplet', () => {
         const p = (await flow.path(55.7135, -21.2445))!;
         expect(p.cuts.length).toBeGreaterThan(0);
     });
+    it('loads the predicted blocks together and shows the path as it grows', async () => {
+        // Each load waits for the previous wave: the number of waves is the number of round trips.
+        const walk = async (m: FlowMeta) => {
+            let waves = 0;
+            let wave: Promise<void> | null = null;
+            const slow = new Flow(m, async (k) => {
+                wave ??= new Promise((done) => setTimeout(() => { waves++; wave = null; done(); }, 5));
+                await wave;
+                return new Uint8Array(gunzipSync(readFileSync(new URL(`${k}.bin`, dir))));
+            });
+            const parts: number[] = [];
+            const p = (await slow.path(55.4717, -21.1343, (q) => parts.push(q.coords.length)))!;
+            return { waves, parts, p };
+        };
+        const one = await walk({ ...meta, next: undefined });
+        const all = await walk(meta);
+        expect(all.p).toEqual(one.p);
+        expect(one.waves).toBeGreaterThan(5);
+        expect(all.waves).toBeLessThanOrEqual(2);
+        expect(one.parts.length).toBe(one.waves - 1);
+        expect(one.parts).toEqual([...one.parts].sort((a, b) => a - b));
+        expect(one.parts.at(-1)).toBeLessThan(one.p.coords.length);
+    });
     it('reaches the coast from everywhere', async () => {
         let land = 0;
         for (let lon = 55.22; lon < 55.84; lon += 0.02)

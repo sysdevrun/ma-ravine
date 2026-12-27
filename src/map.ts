@@ -108,6 +108,8 @@ export class RavineMap {
     readonly map: maplibregl.Map;
     readonly ready: Promise<void>;
     private frame = 0;
+    /** How far the droplet has run on the path being shown (m). */
+    private travelled = 0;
 
     constructor(el: HTMLElement, onDrop: (lon: number, lat: number) => void) {
         maplibregl.setWorkerUrl(workerUrl);
@@ -160,6 +162,7 @@ export class RavineMap {
 
     clear(): void {
         cancelAnimationFrame(this.frame);
+        this.travelled = 0;
         for (const s of ['path', 'cuts', 'ends']) this.set(s, []);
     }
 
@@ -169,33 +172,42 @@ export class RavineMap {
         this.set('ends', [point([lon, lat], 'start')]);
     }
 
-    /** Frames the path, then runs the droplet down it. */
-    show(p: DropPath): void {
-        cancelAnimationFrame(this.frame);
-        const bounds = new maplibregl.LngLatBounds();
-        for (const c of p.coords) bounds.extend(c);
+    /**
+     * Runs the droplet down the path. While the path is still loading (`complete` false), this is
+     * called again with each longer piece: the droplet keeps going, and waits at the end of the piece.
+     */
+    show(p: DropPath, complete = true): void {
         const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        this.map.fitBounds(bounds, { padding: this.padding(), maxZoom: 15.5, pitch: this.map.getPitch(), bearing: this.map.getBearing(), duration: still ? 0 : 900 });
+        const head = p.coords.at(-1)!;
+        // A piece only moves the map when the droplet would leave the screen.
+        if (complete || !this.map.getBounds().contains(head)) {
+            const bounds = new maplibregl.LngLatBounds();
+            for (const c of p.coords) bounds.extend(c);
+            this.map.fitBounds(bounds, { padding: this.padding(), maxZoom: 15.5, pitch: this.map.getPitch(), bearing: this.map.getBearing(), duration: still ? 0 : 900 });
+        }
         const start = point(p.coords[0]!, 'start');
-        const finish = () => {
-            this.set('path', p.coords.length > 1 ? [line(p.coords)] : []);
-            this.set('cuts', p.cuts.filter(([a, b]) => b > a).map(([a, b]) => line(p.coords.slice(a, b + 1))));
-            this.set('ends', [start, point(p.coords.at(-1)!, 'sea')]);
-        };
-        if (still || p.coords.length < 3) return finish();
-        this.set('cuts', []);
         const total = p.dist.at(-1)!;
+        const draw = (i: number, kind: 'drop' | 'sea') => {
+            this.set('path', i > 0 ? [line(p.coords.slice(0, i + 1))] : []);
+            this.set('ends', [start, point(p.coords[i]!, kind)]);
+        };
+        const finish = () => {
+            draw(p.coords.length - 1, complete ? 'sea' : 'drop');
+            if (complete) this.set('cuts', p.cuts.filter(([a, b]) => b > a).map(([a, b]) => line(p.coords.slice(a, b + 1))));
+        };
+        cancelAnimationFrame(this.frame);
+        if (still || p.coords.length < 3) return finish();
         // 2 s for a short slope, 7 s across the island.
-        const ms = Math.min(7000, 2000 + total / 6);
-        const t0 = performance.now() + 500;
+        const speed = total / Math.min(7000, 2000 + total / 6);
+        let last = performance.now();
         const step = (now: number) => {
-            const t = Math.max(0, (now - t0) / ms);
-            if (t >= 1) return finish();
-            const at = t * total;
-            let i = p.dist.findIndex((d) => d > at);
-            if (i < 1) i = 1;
-            this.set('path', [line(p.coords.slice(0, i + 1))]);
-            this.set('ends', [start, point(p.coords[i]!, 'drop')]);
+            this.travelled += Math.max(0, now - last) * speed;
+            last = now;
+            if (this.travelled >= total) {
+                this.travelled = total;
+                return finish();
+            }
+            draw(Math.max(1, p.dist.findIndex((d) => d > this.travelled)), 'drop');
             this.frame = requestAnimationFrame(step);
         };
         this.frame = requestAnimationFrame(step);

@@ -1,6 +1,7 @@
 /**
  * Follows a droplet on the precomputed directions of public/flow/ (built by scripts/flow/flow.py,
- * which documents the format). Only the blocks crossed by the path are loaded.
+ * which documents the format). Only the blocks crossed by the path are needed; the ones it will
+ * probably cross are asked for together (scripts/flow/predict.py), as each request can take long.
  */
 import { toLonLat, toUtm } from './projection';
 
@@ -14,6 +15,8 @@ export interface FlowMeta {
     cutM: number;
     blocks: string[];
     names: string[];
+    /** For each block, indices of the blocks its droplets usually cross. Absent from older copies in cache. */
+    next?: number[][];
 }
 export interface DropPath {
     /** Smoothed path, longitude / latitude, from the click to the coast. */
@@ -40,31 +43,50 @@ const MIN_CUT_CELLS = 5;
 const SNAP = 4;
 
 export class Flow {
-    private readonly known: Set<string>;
+    /** Position of each block in `meta.blocks`. */
+    private readonly known: Map<string, number>;
+    private readonly loaded = new Map<string, Uint8Array>();
     private readonly cache = new Map<string, Promise<Uint8Array>>();
 
     constructor(
         readonly meta: FlowMeta,
         private readonly load: LoadBlock,
     ) {
-        this.known = new Set(meta.blocks);
+        this.known = new Map(meta.blocks.map((key, i) => [key, i]));
     }
 
     private block(key: string): Promise<Uint8Array> {
         let b = this.cache.get(key);
         if (!b) {
             b = this.load(key);
-            b.catch(() => this.cache.delete(key));
+            b.then(
+                (data) => this.loaded.set(key, data),
+                () => this.cache.delete(key),
+            );
             this.cache.set(key, b);
         }
         return b;
     }
 
+    /** Asks for a block and, without waiting, for those that usually come after it. */
+    private prefetch(key: string): void {
+        const i = this.known.get(key);
+        if (i === undefined) return;
+        void this.block(key);
+        for (const j of this.meta.next?.[i] ?? []) void this.block(this.meta.blocks[j]!);
+    }
+
+    private key(r: number, c: number): string {
+        return `${Math.floor(r / this.meta.block)}-${Math.floor(c / this.meta.block)}`;
+    }
+
     private async cell(r: number, c: number): Promise<{ code: number; name: number }> {
         const { block: B, rows, cols } = this.meta;
-        const key = `${Math.floor(r / B)}-${Math.floor(c / B)}`;
+        const key = this.key(r, c);
         if (r < 0 || c < 0 || r >= rows || c >= cols || !this.known.has(key)) return { code: SEA, name: 0 };
-        const b = await this.block(key);
+        // Not predicted: the droplet went another way, whose next blocks are asked for as well.
+        if (!this.cache.has(key)) this.prefetch(key);
+        const b = this.loaded.get(key) ?? (await this.block(key));
         const i = (r % B) * B + (c % B);
         return { code: b[i]!, name: b[i + B * B]! | (b[i + 2 * B * B]! << 8) };
     }
@@ -77,11 +99,17 @@ export class Flow {
         return null;
     }
 
-    /** The path to the sea, or null when the point is not on the island. */
-    async path(lon: number, lat: number): Promise<DropPath | null> {
+    /**
+     * The path to the sea, or null when the point is not on the island. `onProgress` gets the path
+     * known so far each time the droplet has to wait for a block.
+     */
+    async path(lon: number, lat: number, onProgress?: (p: DropPath) => void): Promise<DropPath | null> {
         const { x0, y0, cell, rows, cols } = this.meta;
         const [x, y] = toUtm(lon, lat);
-        const start = await this.landNear(Math.floor((y0 - y) / cell), Math.floor((x - x0) / cell));
+        const r0 = Math.floor((y0 - y) / cell);
+        const c0 = Math.floor((x - x0) / cell);
+        this.prefetch(this.key(r0, c0));
+        const start = await this.landNear(r0, c0);
         if (!start) return null;
         let [r, c] = start;
         const xy: [number, number][] = [];
@@ -89,6 +117,8 @@ export class Flow {
         const runs: { name: number; cells: number }[] = [];
         for (let step = 0; ; step++) {
             if (step > rows * cols) throw new Error('loop in the flow directions');
+            const key = this.key(r, c);
+            if (onProgress && xy.length > 1 && this.known.has(key) && !this.loaded.has(key)) onProgress(this.describe(xy, cut, runs));
             const { code, name } = await this.cell(r, c);
             const d = code & 15;
             if (d === SEA) break;
@@ -103,6 +133,10 @@ export class Flow {
             r += DR[d]!;
             c += DC[d]!;
         }
+        return this.describe(xy, cut, runs);
+    }
+
+    private describe(xy: [number, number][], cut: boolean[], runs: { name: number; cells: number }[]): DropPath {
         const smooth = smoothLine(xy);
         const dist = [0];
         for (let i = 1; i < smooth.length; i++) dist.push(dist[i - 1]! + Math.hypot(smooth[i]![0] - smooth[i - 1]![0], smooth[i]![1] - smooth[i - 1]![1]));
