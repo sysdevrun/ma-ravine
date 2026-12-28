@@ -83,7 +83,9 @@ describe('known rivers of the other territories', () => {
         ['mq', 'Pelée', 14.8, -61.15, 'la Roxelane'],
         ['mq', 'Saint-Joseph', 14.7, -61.03, 'la Lézarde'],
         ['yt', 'Combani', -12.78, 45.14, 'Mro wa Ourovéni'],
-        // @@GF@@
+        ['gf', 'Camopi', 3.17, -52.34, 'l\'Oyapock'],
+        ['gf', 'Maripasoula', 3.64, -54.03, 'le Maroni'],
+        ['gf', 'Régina', 4.31, -52.13, 'l\'Approuague'],
     ])('%s, %s', async (id, _place, lat, lon, river) => {
         expect((await open(id).flow.path(lon, lat))!.names).toContain(river);
     });
