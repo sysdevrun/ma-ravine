@@ -21,6 +21,8 @@ export interface Site {
     water: string;
     waterShort: string;
     cell: number;
+    /** Replaces the note on the dashed parts of a path. */
+    cutNote?: string;
     /** Where rain mostly soaks in: west, south, east, north, and the note to show. */
     infiltration: { box: [number, number, number, number]; note: string }[];
 }

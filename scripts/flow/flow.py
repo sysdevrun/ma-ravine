@@ -199,11 +199,14 @@ if lost.any():   # only behind a land border: scraps cut off by the border line
     log('land with no way to the sea, left out, km2:', round(lost.sum() * KM2, 2)); assert CONF.get('landBorder') and lost.mean() < 1e-3; sea |= lost
 if CONF.get('noisy'):   # RGE ALTI under the forest: remove the false pits, then start again
     log('hollows filled, large ones kept', raise_pits(raw, par, order, round(SMALL_KM2 / KM2), 0.1))
-    z = raw.copy(); par, order = flood(z, sea, shore)
+    del z, par, order; z = raw.copy(); par, order = flood(z, sea, shore)
 del shore
-carve(z, par, order); d8 = directions(z, par, sea); acc, seen = accumulate(d8)
+carve(z, par, order); del order
+cut = np.zeros((R, C), np.bool_)   # by strips, and each array freed as soon as possible: Guyane has 337 million cells
+for r0 in range(0, R, 1024): k = slice(r0, r0 + 1024); cut[k] = (raw[k] - z[k] > CUT_M) & ~sea[k]
+del raw; d8 = directions(z, par, sea); del z, par
+acc, seen = accumulate(d8)
 assert seen == (~sea).sum(), 'loops in the directions'
-cut = (raw - z > CUT_M) & ~sea
 log('directions done, cells cut by more than', CUT_M, 'm:', int(cut.sum()))
 
 geoms, names = [], []

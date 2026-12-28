@@ -10,6 +10,7 @@ place on the map).
 | https://ma-ravine-gp.sysdev.re | Guadeloupe | LiDAR HD 50 cm | 10 m | 5.0 MB |
 | https://ma-ravine-mq.sysdev.re | Martinique | RGE ALTI 1 m | 10 m | 3.3 MB |
 | https://ma-ravine-yt.sysdev.re | Mayotte | RGE ALTI 1 m | 10 m | 1.0 MB |
+| https://ma-ravine-gf.sysdev.re | Guyane | RGE ALTI 5 m | 20 m | 57 MB |
 
 Static sites (Vite, TypeScript, MapLibre), no backend, one per folder of `territories/`: `site.json` holds its
 settings and texts. `/#<lat>,<lon>` opens a given droplet.
@@ -32,10 +33,12 @@ that at least 5 % of its droplets cross; a click loads them together. 97 % of th
 their blocks at once, for about 80 kB loaded in excess. The path is drawn as the blocks arrive.
 
 Limits: no infiltration (strong on the volcano of La Réunion and the limestone of Grande-Terre and
-Marie-Galante), no pipes, no culverts, 10 m cells. `scripts/flow/check.py`
+Marie-Galante), no pipes, no culverts, 10 or 20 m cells. Guyane borders Suriname and Brazil along rivers: the
+grid stops at the border line, and water follows the French half of the river. Its terrain model is noisy under
+the forest, so small hollows are filled before the computation. `scripts/flow/check.py`
 compares the network with the watercourses of BD TOPO; where at least 5 km² drains through, share within 25 m:
 90 % in La Réunion, 96 % in Mayotte, 89 % in
-Martinique, 86 % in Guadeloupe.
+Martinique, 86 % in Guadeloupe, 51 % in Guyane (89 % within 100 m).
 
 ### Rebuilding the flow data
 

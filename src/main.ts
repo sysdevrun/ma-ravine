@@ -68,7 +68,7 @@ function describe(p: DropPath, z?: number[]): void {
     const facts = [`<div><dt>Distance</dt><dd>${length(total)}</dd></div>`, `<div><dt>Altitude de départ</dt><dd>${z ? `${fr(z[0]!)} m` : '…'}</dd></div>`].join('');
     const notes: string[] = [];
     if (p.cuts.length)
-        notes.push('En pointillés, le tracé traverse un obstacle : rebord de cratère, remblai de route… En réalité, l’eau s’y infiltre, s’y accumule ou passe dessous.');
+        notes.push(SITE.cutNote ?? 'En pointillés, le tracé traverse un obstacle : rebord de cratère, remblai de route… En réalité, l’eau s’y infiltre, s’y accumule ou passe dessous.');
     const soaks = infiltration(p.coords[0]!);
     if (soaks) notes.push(soaks);
     result.innerHTML = `${steps}<dl>${facts}</dl><div class="profile"></div>${notes.map((n) => `<p class="note">${n}</p>`).join('')}`;

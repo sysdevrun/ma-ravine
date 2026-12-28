@@ -131,9 +131,13 @@ export class Flow {
             xy.push([x0 + (c + 0.5) * cell, y0 - (r + 0.5) * cell]);
             cut.push((code & 16) !== 0);
             if (name) {
-                const run = runs.find((q) => q.name === name);
-                if (run) run.cells++;
-                else runs.push({ name, cells: 1 });
+                const i = runs.findIndex((q) => q.name === name);
+                if (i === -1) runs.push({ name, cells: 1 });
+                else {
+                    runs[i]!.cells++;
+                    // Back in a river already followed: what came in between was the mouth of a tributary.
+                    runs.length = i + 1;
+                }
             }
             if (d === COAST) break;
             r += DR[d]!;

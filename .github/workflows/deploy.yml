@@ -45,8 +45,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The folders of territories/ that are ready to go live (terrain on tiles.sysdev.re).
-        id: [re, yt, mq, gp]
+        # One site per folder of territories/.
+        id: [re, yt, mq, gp, gf]
     permissions:
       contents: read
       id-token: write # OIDC: short-lived AWS credentials, no access key stored

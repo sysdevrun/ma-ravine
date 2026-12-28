@@ -1,0 +1,39 @@
+{
+  "name": "Guyane",
+  "inName": "en Guyane",
+  "ofName": "de la Guyane",
+  "land": "la Guyane",
+  "landHint": "Touchez un point de la Guyane",
+  "site": "https://ma-ravine-gf.sysdev.re",
+  "bounds": [
+    [
+      -54.61,
+      2.11
+    ],
+    [
+      -51.6,
+      5.8
+    ]
+  ],
+  "terrain": "guyane",
+  "relief": {
+    "label": "IGN RGE ALTI",
+    "url": "https://geoservices.ign.fr/rgealti"
+  },
+  "top": 850,
+  "sea": "Océan Atlantique",
+  "water": "l’océan",
+  "waterShort": "Océan",
+  "cell": 20,
+  "cutNote": "En pointillés, le tracé passe plus bas que le relief mesuré, qui est moins sûr sous la forêt : le chemin réel peut être différent.",
+  "infiltration": [],
+  "flow": {
+    "epsg": 2972,
+    "utm": 22,
+    "south": false,
+    "block": 512,
+    "landBorder": true,
+    "noisy": true,
+    "wideRivers": true
+  }
+}
