@@ -10,6 +10,12 @@ const home = join(import.meta.dirname, 'territories', id);
 if (!/^[a-z]{2}$/.test(id) || !existsSync(home)) throw new Error(`Unknown territory ${id}`);
 const site = JSON.parse(readFileSync(join(home, 'site.json'), 'utf8')) as Site;
 
+/** HTML pieces of index.html made from the settings. */
+const made: Record<string, string> = {
+    links: [site.relief, ...site.sources].map((s) => `<a href="${s.url}">${s.label}</a>`).join(', '),
+    creditsNote: site.credits ? `<p>${site.credits}</p>` : '',
+};
+
 /** Fills the {{field}} of index.html and serves the territory's flow data under /flow/. */
 function territory(): Plugin {
     let out = 'dist';
@@ -20,7 +26,7 @@ function territory(): Plugin {
             order: 'pre',
             handler: (html) =>
                 html.replace(/\{\{([\w.]+)\}\}/g, (_, path: string) => {
-                    const v = path.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], site);
+                    const v = path.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], { ...site, ...made });
                     if (v === undefined) throw new Error(`index.html: no ${path} in ${id}/site.json`);
                     return String(v);
                 }),

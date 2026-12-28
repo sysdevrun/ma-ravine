@@ -20,6 +20,14 @@
     "label": "IGN LiDAR HD",
     "url": "https://geoservices.ign.fr/lidarhd"
   },
+  "basemap": "france",
+  "sources": [
+    {
+      "label": "IGN BD TOPO",
+      "url": "https://geoservices.ign.fr/bdtopo"
+    }
+  ],
+  "namesFrom": "de la BD TOPO de l’IGN",
   "top": 3070,
   "sea": "Océan Indien",
   "water": "l’océan",

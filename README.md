@@ -1,6 +1,6 @@
 # Ma ravine
 
-Maps of the French overseas departments with the IGN terrain. A click drops a water droplet, which runs down to
+Maps of the French overseas departments, with the IGN terrain, and of Mauritius. A click drops a water droplet, which runs down to
 the sea: path, named ravines and rivers in order, distance, elevation profile (point at it to find the
 place on the map).
 
@@ -11,6 +11,7 @@ place on the map).
 | https://ma-ravine-mq.sysdev.re | Martinique | RGE ALTI 1 m | 10 m | 3.3 MB |
 | https://ma-ravine-yt.sysdev.re | Mayotte | RGE ALTI 1 m | 10 m | 1.0 MB |
 | https://ma-ravine-gf.sysdev.re | Guyane | RGE ALTI 5 m | 20 m | 57 MB |
+| https://ma-ravine-mu.sysdev.re | Mauritius (main island) | Google GEM-15, 15 m | 15 m | 2.1 MB |
 
 Static sites (Vite, TypeScript, MapLibre), no backend, one per folder of `territories/`: `site.json` holds its
 settings and texts. `/#<lat>,<lon>` opens a given droplet.
@@ -19,7 +20,7 @@ settings and texts. `/#<lat>,<lon>` opens a given droplet.
 
 | What | From |
 |---|---|
-| Relief (tint, hillshade, 3D, profile), base map | `terrain/<territory>.pmtiles` and `osm/france.pmtiles` of https://tiles.sysdev.re |
+| Relief (tint, hillshade, 3D, profile), base map | `terrain/<territory>.pmtiles` and `osm/france.pmtiles` (`osm/maurice.pmtiles`) of https://tiles.sysdev.re |
 | Flow directions and watercourse names, about 10 small files per click | `territories/<id>/flow/`, committed |
 
 Walking downhill on the terrain itself does not work (in La Réunion, 9,916 of 10,000 test droplets got stuck in a
@@ -33,12 +34,21 @@ that at least 5 % of its droplets cross; a click loads them together. 97 % of th
 their blocks at once, for about 80 kB loaded in excess. The path is drawn as the blocks arrive.
 
 Limits: no infiltration (strong on the volcano of La Réunion and the limestone of Grande-Terre and
-Marie-Galante), no pipes, no culverts, 10 or 20 m cells. Guyane borders Suriname and Brazil along rivers: the
+Marie-Galante), no pipes, no culverts, 10 to 20 m cells. Guyane borders Suriname and Brazil along rivers: the
 grid stops at the border line, and water follows the French half of the river. Its terrain model is noisy under
 the forest, so small hollows are filled before the computation. `scripts/flow/check.py`
 compares the network with the watercourses of BD TOPO; where at least 5 km² drains through, share within 25 m:
 90 % in La Réunion, 96 % in Mayotte, 89 % in
 Martinique, 86 % in Guadeloupe, 51 % in Guyane (89 % within 100 m).
+
+Mauritius is outside the IGN data. Its relief is the terrain model (DTM) of
+[GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1)
+v1.1, an experimental product of Google; its voids (22 km², reservoirs mostly) are filled with Copernicus GLO-30, shifted to
+match around each void. 15 m cells blur the narrow ravines, so the rivers and streams of OpenStreetMap are lowered by 5 m
+before the computation (`bed` in `site.json`). Compared with paths computed from a lidar survey of the island, for 3,000
+droplets: 76 % of the path is within 50 m, and 72 % of the droplets reach the sea within 300 m of the same place (91 % within
+1 km). 70 % of the network draining at least 5 km² is within 25 m of a watercourse of OpenStreetMap, which is not complete and
+was used to lower the beds. The names are those of OpenStreetMap, in French or English. Rodrigues is not covered.
 
 ### Rebuilding the flow data
 
@@ -55,6 +65,10 @@ python scripts/flow/predict.py mq
 python scripts/flow/check.py mq work/mq.npz <BD TOPO data folder>
 npm test
 ```
+
+Outside France, `scripts/flow/osm.sh mu <extract.osm.pbf> work/mu-osm` writes the land and the watercourses of an OpenStreetMap
+extract in a folder that takes the place of the BD TOPO one in these commands. The mosaic is the GEM-15 DTM with its
+voids filled, nodata -9999.
 
 ## Development
 
@@ -78,4 +92,6 @@ and `SITE_BUCKET`, `DISTRIBUTION_ID` for La Réunion, `SITE_BUCKET_GP`, `DISTRIB
 
 The code is under the [MIT license](LICENSE). The data in `territories/*/flow/` is derived from IGN LiDAR HD,
 RGE ALTI and BD TOPO, © IGN, [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/):
-keep the attribution to IGN. The base map is © OpenStreetMap contributors (ODbL), via Protomaps.
+keep the attribution to IGN. `territories/mu/flow/` is derived from GEM-15 © Google
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), Copernicus GLO-30 (© DLR e.V. 2010-2014 and © Airbus Defence and
+Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA) and OpenStreetMap (ODbL). The base map is © OpenStreetMap contributors (ODbL), via Protomaps.

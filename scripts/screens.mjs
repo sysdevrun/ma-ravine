@@ -12,6 +12,7 @@ const DROPS = {
     mq: { pelee: '#14.80000,-61.15000', lamentin: '#14.66000,-60.98000' },
     yt: { combani: '#-12.78000,45.14000', sud: '#-12.95000,45.13000' },
     gf: { saul: '#3.62000,-53.21000', maripasoula: '#3.64000,-54.03000' },
+    mu: { curepipe: '#-20.32000,57.52000', chamarel: '#-20.42000,57.39000' },
 }[id];
 const PAGES = { home: '', ...DROPS, relief: Object.values(DROPS)[0] };
 mkdirSync('screens', { recursive: true });

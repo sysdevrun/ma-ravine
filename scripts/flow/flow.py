@@ -1,14 +1,17 @@
 """Flow data of a site: territories/<id>/flow/{row}-{col}.bin and meta.json.
 
-Usage: flow.py <territory> <dem.tif> <BD TOPO data folder (the one holding ADMINISTRATIF/ and HYDROGRAPHIE/)>
+Usage: flow.py <territory> <dem.tif> <BD TOPO data folder (the one holding ADMINISTRATIF/ and HYDROGRAPHIE/), or the one
+written by osm.sh>
 
-D8 directions on a 10 m grid (20 m in Guyane; UTM, mean of the terrain model made by dem.sh): every land
+D8 directions on a 10 m grid (20 m in Guyane, 15 m in Mauritius; UTM, mean of the terrain model made by dem.sh): every land
 cell drains to the sea. Priority-flood from the coast gives a flood tree, closed depressions are
 breached by carving along that tree, then each cell points to its steepest lower neighbour, or to
 its flood parent where none is lower. (carved z, flood order) decreases at each step: no loop.
 With a noisy terrain model (`noisy`), the small hollows are filled first instead of carved.
 Where the territory has a land border (`landBorder`), water only leaves by the shoreline of BD TOPO: a
 border river is followed in its French half.
+With a coarse terrain model (`bed`, in metres), the mapped watercourses are first lowered by that much: 15 m cells
+blur the narrow ravines, and the water would leave them on flat ground.
 Each block of 256 x 256 cells (`block` in meta.json) is gzipped: one byte per cell for the direction, then
 two planes (low byte, high byte) for the number of the named watercourse (BD TOPO) the cell belongs to, 0 = none.
   direction: 0..7 = E SE S SW W NW N NE, 8 = coast (next step is the sea), 15 = sea or abroad,
@@ -192,6 +195,10 @@ if CONF.get('landBorder'):
     line = shapely.union_all([g for g, _ in shapes(TOPO + '/HYDROGRAPHIE/LIMITE_TERRE_MER.shp')])
     shore = rasterize([shapely.buffer(line, SHORE_M)], out_shape=(R, C), transform=grid, all_touched=True).astype(bool)
 
+if CONF.get('bed'):
+    lines = [g for g, _ in shapes(TOPO + '/HYDROGRAPHIE/TRONCON_HYDROGRAPHIQUE.shp')]
+    bed = rasterize(lines, out_shape=(R, C), transform=grid).astype(bool) & ~sea
+    raw[bed] -= CONF['bed']; log('cells lowered along the watercourses', int(bed.sum())); del bed
 z = raw.copy()
 par, order = flood(z, sea, shore)
 lost = (par == 255) & ~sea

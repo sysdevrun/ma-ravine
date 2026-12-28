@@ -20,6 +20,14 @@
     "label": "IGN RGE ALTI",
     "url": "https://geoservices.ign.fr/rgealti"
   },
+  "basemap": "france",
+  "sources": [
+    {
+      "label": "IGN BD TOPO",
+      "url": "https://geoservices.ign.fr/bdtopo"
+    }
+  ],
+  "namesFrom": "de la BD TOPO de l’IGN",
   "top": 660,
   "sea": "Océan Indien",
   "water": "la mer",

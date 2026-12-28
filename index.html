@@ -14,8 +14,7 @@
       <p>Réalisé par <a href="https://www.sys-dev-run.fr/">SysDevRun</a></p>
       <p class="sources">
         Données :
-        <a href="{{relief.url}}">{{relief.label}}</a>,
-        <a href="https://geoservices.ign.fr/bdtopo">IGN BD TOPO</a>,
+        {{links}},
         <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>,
         <a href="https://protomaps.com">Protomaps</a>
       </p>
@@ -29,12 +28,13 @@
         <summary>D’où vient ce tracé ?</summary>
         <p>
           Les pentes sont calculées tous les {{cell}} m à partir du relief {{relief.label}}. À chaque pas, la goutte
-          prend la descente la plus forte. Les noms des ravines viennent de la BD TOPO de l’IGN.
+          prend la descente la plus forte. Les noms des ravines viennent {{namesFrom}}.
         </p>
         <p>
           C’est un chemin théorique : ni l’infiltration, ni les canalisations, ni les crues ne sont prises en
           compte. Ne l’utilisez pas pour évaluer un risque d’inondation.
         </p>
+        {{creditsNote}}
         <p><a href="https://github.com/sysdevrun/ma-ravine">Code source</a></p>
       </details>
     </main>

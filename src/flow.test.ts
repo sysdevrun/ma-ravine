@@ -85,6 +85,10 @@ describe('known rivers of the other territories', () => {
         ['yt', 'Combani', -12.78, 45.14, 'Mro wa Ourovéni'],
         ['gf', 'Camopi', 3.17, -52.34, 'l\'Oyapock'],
         ['gf', 'Maripasoula', 3.64, -54.03, 'le Maroni'],
+        ['mu', 'Black River Gorges', -20.4, 57.43, 'Black River'],
+        ['mu', 'Grand Bassin', -20.417, 57.492, 'Rivière Savanne'],
+        ['mu', 'Moka', -20.23, 57.55, 'Grand River North West'],
+        ['mu', 'Bras d’Eau', -20.27, 57.66, 'Grand River South East'],
         ['gf', 'Régina', 4.31, -52.13, 'l\'Approuague'],
     ])('%s, %s', async (id, _place, lat, lon, river) => {
         expect((await open(id).flow.path(lon, lat))!.names).toContain(river);

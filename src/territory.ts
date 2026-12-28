@@ -12,7 +12,15 @@ export interface Site {
     bounds: [[number, number], [number, number]];
     /** Name of the terrain archive on tiles.sysdev.re. */
     terrain: string;
+    /** Name of the base map archive (osm/) on tiles.sysdev.re. */
+    basemap: string;
     relief: { label: string; url: string };
+    /** Other data credited in the header, besides OpenStreetMap. */
+    sources: { label: string; url: string }[];
+    /** "de la BD TOPO de l’IGN": where the names of the watercourses come from. */
+    namesFrom: string;
+    /** Longer credits required by a source (HTML), in the panel. */
+    credits?: string;
     /** Highest elevation (m): the relief tints are spread up to it. */
     top: number;
     /** Last step of a path. */

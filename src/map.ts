@@ -1,5 +1,5 @@
 /**
- * The map: IGN relief (tint + hillshade, 3D on demand) from tiles.sysdev.re, with only the
+ * The map: relief (tint + hillshade, 3D on demand) from tiles.sysdev.re, with only the
  * water, roads and labels of the OpenStreetMap base map, and the droplet's path on top.
  */
 import * as maplibregl from 'maplibre-gl';
@@ -73,7 +73,7 @@ function style(): StyleSpecification {
             'hillshade-dem': dem,
             osm: {
                 type: 'vector',
-                url: `pmtiles://${TILES_URL}/osm/france.pmtiles`,
+                url: `pmtiles://${TILES_URL}/osm/${SITE.basemap}.pmtiles`,
             },
         },
         layers: base,

@@ -1,0 +1,41 @@
+{
+  "name": "Maurice",
+  "inName": "à Maurice",
+  "ofName": "de l’île Maurice",
+  "land": "l’île",
+  "landHint": "Touchez un point de l’île",
+  "site": "https://ma-ravine-mu.sysdev.re",
+  "bounds": [
+    [57.29, -20.54],
+    [57.83, -19.96]
+  ],
+  "terrain": "maurice",
+  "relief": {
+    "label": "Google GEM-15",
+    "url": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1"
+  },
+  "basemap": "maurice",
+  "sources": [
+    {
+      "label": "Copernicus GLO-30",
+      "url": "https://registry.opendata.aws/copernicus-dem/"
+    }
+  ],
+  "namesFrom": "d’OpenStreetMap",
+  "credits": "Relief : GEM-15 v1.1, © Google, licence <a href=\"https://creativecommons.org/licenses/by/4.0/deed.fr\">CC BY 4.0</a>, rééchantillonné ; ses manques sont comblés avec Copernicus GLO-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, fourni dans le cadre de Copernicus par l’Union européenne et l’ESA). À 15 m, les petites ravines peuvent manquer.",
+  "top": 828,
+  "sea": "Océan Indien",
+  "water": "l’océan",
+  "waterShort": "Océan",
+  "cell": 15,
+  "cutNote": "En pointillés, le tracé passe plus bas que le relief mesuré : barrage, remblai, ou ravine trop étroite pour ce relief à 15 m. Le chemin réel peut être différent.",
+  "infiltration": [],
+  "flow": {
+    "epsg": 32740,
+    "utm": 40,
+    "south": true,
+    "extent": [528000, 7686000, 588000, 7807500],
+    "block": 256,
+    "bed": 5
+  }
+}
