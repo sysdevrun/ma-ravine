@@ -1,6 +1,6 @@
 # Ma ravine
 
-Maps of the French overseas departments, Corsica and Saint-Barthélemy, with the IGN terrain, and of Mauritius. A click drops a water droplet, which runs down to
+Maps of the French overseas departments, Corsica, Saint-Barthélemy and Saint-Martin (both sides), with the IGN terrain, and of Mauritius. A click drops a water droplet, which runs down to
 the sea: path, named ravines and rivers in order, distance, elevation profile (point at it to find the
 place on the map).
 
@@ -13,6 +13,7 @@ place on the map).
 | https://ma-ravine-gf.sysdev.re | Guyane | RGE ALTI 5 m | 20 m | 57 MB |
 | https://ma-ravine-corsica.sysdev.re | Corsica | LiDAR HD 50 cm | 10 m | 21 MB |
 | https://ma-ravine-bl.sysdev.re | Saint-Barthélemy | RGE ALTI 1 m | 2 m | 1.2 MB |
+| https://ma-ravine-sxm.sysdev.re | Saint-Martin, French and Dutch sides | Litto3D 1 m, Google GEM-15 15 m in the south | 2 m | 3.9 MB |
 | https://ma-ravine-mu.sysdev.re | Mauritius (main island) | Google GEM-15, 15 m | 15 m | 2.1 MB |
 
 Static sites (Vite, TypeScript, MapLibre), no backend, one per folder of `territories/`: `site.json` holds its
@@ -65,6 +66,20 @@ Saint-Barthélemy is small (20 km²), so its grid is at 2 m. Two things are part
   81 % of the 22 km of watercourses it draws are within 25 m of a line draining at least 1 ha (30 % for the same lines moved by
   100 m). One islet missing from RGE ALTI comes from Litto3D.
 
+Saint-Martin is one island for two countries, so its data come from both sides (`border` in `site.json`, `scripts/flow/border.py`):
+
+- Relief: Litto3D (Shom, IGN, 2019, 1 m) covers the French side and 42 % of the Dutch one. The rest, 21 km² (Philipsburg, Cole Bay,
+  Point Blanche, Guana Bay), is only known from Google GEM-15, 15 m. tiles.sysdev.re joins the two. They agree on flat ground
+  (median difference 0.02 m) and GEM-15 is 1.2 m too high on the steepest slopes: it is shifted according to the slope, then faded into
+  Litto3D over 40 m. Across the edge the join adds 0.15 m on average between two points 30 m apart (1 m if the models are just put side
+  by side). `coarseNote` tells when a path runs in the coarse part.
+- `ponds.below` is 2 m: of the ponds over 1,500 m², none is between 1.7 and 4.4 m. The large ones are under 0.5 m (Simpson Bay Lagoon,
+  Great Salt Pond, Freshwater Pond, Étang aux Poissons, the ponds of Grand-Case), except Little Bay Pond, 1.6 m in the coarse model
+  only. Simpson Bay Lagoon counts as a pond although channels link it to the sea. The beds of ravines and tanks are no ponds.
+- Names: BD TOPO on the French side, OpenStreetMap beyond. `streams` adds the few named ravines to the districts and bays.
+- Of 20,000 random droplets on dry land, none got stuck. French side: 37 % end in the sea, 63 % in a low pond; Dutch side: 24 % and 76 %.
+  89 % of the 63 km of watercourses of BD TOPO are within 25 m of a line draining at least 1 ha (42 % for the same lines moved by 100 m).
+
 ### Rebuilding the flow data
 
 By hand, because it needs the whole 50 cm terrain and a few GB of memory: download the LiDAR HD MNT or
@@ -86,6 +101,9 @@ IGN data in another projection than UTM (Corsica: Lambert 93, `sourceEpsg` in `s
 
 BD TOPO in GeoPackage, with the names of places (Saint-Barthélemy): `scripts/flow/gpkg.sh <BD TOPO .gpkg> work/bl-topo`, and
 that folder instead of the BD TOPO one.
+
+Across a border (Saint-Martin): `scripts/flow/border.py sxm <BD TOPO .gpkg> <Overpass .json> <Litto3D mosaic> work/sxm-topo`, and that folder
+instead of the BD TOPO one; the mosaic is `work/terrain/saint-martin/merged.tif` of tiles.sysdev.re.
 
 Outside France, `scripts/flow/osm.sh mu <extract.osm.pbf> work/mu-osm` writes the land and the watercourses of an OpenStreetMap
 extract in a folder that takes the place of the BD TOPO one in these commands. The mosaic is the GEM-15 DTM with its
@@ -113,6 +131,6 @@ and `SITE_BUCKET`, `DISTRIBUTION_ID` for La Réunion, `SITE_BUCKET_GP`, `DISTRIB
 
 The code is under the [MIT license](LICENSE). The data in `territories/*/flow/` is derived from IGN LiDAR HD,
 RGE ALTI and BD TOPO, © IGN, and for one islet of Saint-Barthélemy Litto3D, © Shom and IGN, [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/):
-keep the attribution to IGN. `territories/mu/flow/` is derived from GEM-15 © Google
+keep the attribution to IGN. `territories/sxm/flow/` is derived from Litto3D, © Shom and IGN (Licence Ouverte 2.0), BD TOPO, and the three sources of Mauritius below. `territories/mu/flow/` is derived from GEM-15 © Google
 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), Copernicus GLO-30 (© DLR e.V. 2010-2014 and © Airbus Defence and
 Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA) and OpenStreetMap (ODbL). The base map is © OpenStreetMap contributors (ODbL), via Protomaps.

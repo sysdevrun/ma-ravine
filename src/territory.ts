@@ -39,6 +39,8 @@ export interface Site {
     flow: { ponds?: { below: number } };
     /** Replaces the note on the dashed parts of a path. */
     cutNote?: string;
+    /** Shown when the path crosses the part of the territory whose terrain model is coarser. */
+    coarseNote?: string;
     /** Where rain mostly soaks in: west, south, east, north, and the note to show. */
     infiltration: { box: [number, number, number, number]; note: string }[];
 }

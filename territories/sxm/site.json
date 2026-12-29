@@ -1,0 +1,56 @@
+{
+  "name": "Saint-Martin",
+  "inName": "à Saint-Martin",
+  "ofName": "de Saint-Martin",
+  "land": "l’île",
+  "landHint": "Touchez un point de l’île, côté français ou néerlandais",
+  "site": "https://ma-ravine-sxm.sysdev.re",
+  "bounds": [
+    [-63.155, 18.003],
+    [-62.968, 18.13]
+  ],
+  "terrain": "saint-martin",
+  "relief": {
+    "label": "Litto3D® (Shom, IGN)",
+    "url": "https://diffusion.shom.fr"
+  },
+  "basemap": "france",
+  "sources": [
+    {
+      "label": "Google GEM-15",
+      "url": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1"
+    },
+    {
+      "label": "Copernicus GLO-30",
+      "url": "https://registry.opendata.aws/copernicus-dem/"
+    },
+    {
+      "label": "IGN BD TOPO",
+      "url": "https://geoservices.ign.fr/bdtopo"
+    }
+  ],
+  "namesFrom": "de la BD TOPO de l’IGN et d’OpenStreetMap",
+  "stream": { "name": "morne", "one": "une ravine", "all": "des ravines, des quartiers, des baies et des étangs" },
+  "route": "de morne en ravine, jusqu’à la mer ou un étang",
+  "goal": "la mer ou un étang au niveau de la mer",
+  "credits": "Relief : Litto3D® 2019 (Shom, IGN), tous les mètres, sur le côté français et le nord du côté néerlandais. Plus au sud (Philipsburg, Cole Bay, Pointe Blanche, Guana Bay), il n’est connu que tous les 15 m : GEM-15 v1.1, © Google, licence <a href=\"https://creativecommons.org/licenses/by/4.0/deed.fr\">CC BY 4.0</a>, rééchantillonné et ajusté à Litto3D ; ses manques sont comblés avec Copernicus GLO-30 (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, fourni dans le cadre de Copernicus par l’Union européenne et l’ESA). Le quartier indiqué est le plus proche : les données donnent un point par quartier, pas de limites.",
+  "top": 418,
+  "sea": "La mer",
+  "water": "la mer",
+  "waterShort": "Mer",
+  "cell": 2,
+  "cutNote": "En pointillés, le tracé passe plus bas que le relief mesuré : remblai de route, mur, cuvette… En réalité, l’eau s’y accumule, s’y infiltre ou passe dessous.",
+  "coarseNote": "Tracé moins précis ici : au sud du côté néerlandais, le relief n’est connu que tous les 15 m. Les petites ravines peuvent manquer.",
+  "infiltration": [],
+  "flow": {
+    "epsg": 5490,
+    "utm": 20,
+    "south": false,
+    "block": 256,
+    "ponds": { "below": 2 },
+    "places": true,
+    "streams": true,
+    "nameWithin": 20,
+    "border": { "other": 1231790, "lagoon": 9204905 }
+  }
+}

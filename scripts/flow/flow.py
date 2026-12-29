@@ -1,7 +1,7 @@
 """Flow data of a site: territories/<id>/flow/{row}-{col}.bin and meta.json.
 
 Usage: flow.py <territory> <dem.tif> <BD TOPO data folder (the one holding ADMINISTRATIF/ and HYDROGRAPHIE/), or the one
-written by osm.sh>
+written by osm.sh, gpkg.sh or border.py>
 
 D8 directions on a 10 m grid (20 m in Guyane, 15 m in Mauritius; UTM, mean of the terrain model made by dem.sh): every land
 cell drains to the sea. Priority-flood from the coast gives a flood tree, closed depressions are
@@ -14,12 +14,15 @@ With a coarse terrain model (`bed`, in metres), the mapped watercourses are firs
 blur the narrow ravines, and the water would leave them on flat ground.
 Where `ponds` is set, a water surface of BD TOPO lying less than `ponds.below` metres above sea level (median of the terrain
 model) is an end of its own, like the sea: the droplet stops in it. The others are crossed as before.
-Where the watercourses have no name (`places`), the path is told with the names of the places written by gpkg.sh.
+Where few watercourses have a name (`places`), the path is told with the names of the places written by gpkg.sh or border.py; with
+`streams` too, a named watercourse comes before the district.
 Each block of 256 x 256 cells (`block` in meta.json) is gzipped: one byte per cell for the direction, then
 two planes (low byte, high byte) for the number of the named watercourse (BD TOPO) the cell belongs to, 0 = none.
-  With `places`, that number is the pond on a cell of direction 9, the cove on a coast cell, the district elsewhere.
+  With `places`, that number is the pond on a cell of direction 9, the cove on a coast cell, the district (or the watercourse: numbers up to `streams` in
+  meta.json) elsewhere.
   direction: 0..7 = E SE S SW W NW N NE, 8 = coast (next step is the sea), 9 = low pond (the end), 15 = sea or abroad,
-  +16 where the path was cut more than CUT_M below the real ground (crater rim, embankment...).
+  +16 where the path was cut more than CUT_M below the real ground (crater rim, embankment...),
+  +32 where the terrain model is a coarser one (RELIEF/GROSSIER.shp of border.py).
 """
 import gzip, json, os, shutil, sys, time
 import numpy as np, numba as nb, rasterio, shapefile, shapely
@@ -38,6 +41,7 @@ SHORE_M = 150  # with a land border: how far from the BD TOPO shoreline a cell m
 CUT_M = 5.0
 NAME_MIN_UPSTREAM_KM2 = 0.05  # a cell takes a watercourse's name only if this much land drains through it
 NAME_MAX_M = 30.0  # for 10 m cells
+BAY_M = 40  # and in a cove drawn as a surface if it is this close to it
 COVE_M = 600  # a coast cell is in a cove if its point is this close, with only water in between
 T0 = time.time()
 def log(*a): print(f"[{time.time()-T0:6.1f}s]", *a, flush=True)
@@ -180,7 +184,7 @@ def shapes(path, **kw):
 
 with rasterio.open(DEM) as ds:
     tr = ds.transform; R, C = ds.height // 2, ds.width // 2; assert tr.a == CELL / 2
-    land = shapely.union_all([g for g, _ in shapes(TOPO + '/ADMINISTRATIF/COMMUNE.shp')])
+    communes = [g for g, _ in shapes(TOPO + '/ADMINISTRATIF/COMMUNE.shp')]; land = shapely.union_all(communes)
     raw = np.zeros((R, C), np.float32); sea = np.ones((R, C), np.bool_); holes = 0
     for r0 in range(0, R, 1024):   # by strips: Guyane does not fit in memory at half the cell size
         n = min(1024, R - r0); win = rasterio.windows.Window(0, 2 * r0, 2 * C, 2 * n)
@@ -240,7 +244,7 @@ def watercourses():
     number = np.array([num[n] for n in names], np.uint16); tree = STRtree(geoms); name = np.zeros(R * C, np.uint16)
     for part in np.array_split(cells, cells.size // 1_000_000 + 1):
         x = tr.c + (part % C + .5) * CELL; y = tr.f - (part // C + .5) * CELL
-        i = tree.query_nearest(shapely.points(x, y), max_distance=NAME_MAX_M * CELL / 10, all_matches=False)
+        i = tree.query_nearest(shapely.points(x, y), max_distance=CONF.get('nameWithin', NAME_MAX_M * CELL / 10), all_matches=False)
         name[part[i[0]]] = number[i[1]]
     name = name.reshape(R, C)
     if CONF.get('wideRivers'):   # hundreds of metres across: near a mouth, the closest line is often the tributary's
@@ -257,14 +261,17 @@ def places():
     """Districts, islets, coves and ponds: (table, number per cell)."""
     def read(layer): return [(g, a['NOM'][0].upper() + a['NOM'][1:]) for g, a in shapes(f'{TOPO}/LIEUX/{layer}.shp')]
     districts, isles, coves, names = map(read, ('QUARTIER', 'ILE', 'ANSE', 'ETANG'))
-    table = [''] + sorted({n for q in (districts, isles, coves, names) for _, n in q}); num = {n: i for i, n in enumerate(table)}
+    bays = read('BAIE') if os.path.exists(f'{TOPO}/LIEUX/BAIE.shp') else []   # coves drawn as surfaces
+    table = [''] + sorted({n for q in (districts, isles, coves, bays, names) for _, n in q}); num = {n: i for i, n in enumerate(table)}
     name = np.zeros((R, C), np.uint16); parts = sorted(shapely.get_parts(land), key=lambda g: -g.area)
     centre = lambda r, c: (tr.c + (c + .5) * CELL, tr.f - (r + .5) * CELL)
-    # The main island: the closest district (BD TOPO gives a point, not limits). The others: their own name, if any.
+    # The main island: the closest district on the same side of the border, if any (it is a point, not limits). The others: their own name, if any.
     which = rasterize([(g, i + 1) for i, g in enumerate(parts)], out_shape=(R, C), transform=grid, all_touched=True, dtype=np.uint16)
     r, c = np.nonzero((which == 1) & ~sea); x, y = centre(r, c); best = np.full(r.size, np.inf); n = np.zeros(r.size, np.uint16)
+    sides = rasterize([(g, i + 1) for i, g in enumerate(communes)], out_shape=(R, C), transform=grid, all_touched=True, dtype=np.uint8)[r, c]
     for g, q in districts:
-        d = np.hypot(x - g.x, y - g.y); k = d < best; best[k] = d[k]; n[k] = num[q]
+        side = min(range(len(communes)), key=lambda i: communes[i].distance(g)) + 1
+        d = np.hypot(x - g.x, y - g.y); k = (d < best) & ((sides == side) | (sides == 0)); best[k] = d[k]; n[k] = num[q]
     name[r, c] = n; log('farthest from the point of its district, m:', round(best.max()))
     for g, q in isles:
         i = min(range(len(parts)), key=lambda i: parts[i].distance(g))
@@ -275,6 +282,9 @@ def places():
         if not k.size: log('no coast near', q); continue
         rays = shapely.linestrings(np.stack([np.column_stack([x[k], y[k]]), np.broadcast_to([g.x, g.y], (k.size, 2))], 1))
         k = k[shapely.length(shapely.intersection(rays, land)) <= 10 + CELL]; best[k] = d[k]; n[k] = num[q]
+    for g, q in sorted(bays, key=lambda b: -b[0].area):   # the smallest one wins
+        shapely.prepare(g); k = shapely.dwithin(shapely.points(x, y), g, BAY_M); n[k] = num[q]
+        if not k.any(): log('no coast near', q)
     name[r, c] = n; log('coast cells in a named cove', round((n > 0).mean(), 2))
     name[pond] = 0
     # Basins less than 6 m apart (the dykes of a salt pond) are one pond; a name goes to the largest pond it meets.
@@ -283,12 +293,20 @@ def places():
         met = [w for w in whole if w.intersects(g)]
         if met: name[rasterize([max(met, key=lambda w: w.area)], out_shape=(R, C), transform=grid, all_touched=True).astype(bool) & pond] = num[q]
         log('pond', q, 'found' if met else 'NOT FOUND')
+    if CONF.get('border'):   # ponds that touch, each with its own outline and name
+        for g, q in names: name[rasterize([g], out_shape=(R, C), transform=grid).astype(bool) & pond] = num[q]
     return table, name
 
-table, name = places() if CONF.get('places') else watercourses()
+table, name = places() if CONF.get('places') else watercourses(); streams = 0
+if CONF.get('streams'):
+    rivers, bed = watercourses(); streams = len(rivers) - 1; bed[d8 >= 8] = 0
+    name = np.where(bed > 0, bed, np.where(name > 0, name + streams, 0)).astype(np.uint16); table = rivers + table[1:]; del bed
 log('named cells', int((name > 0).sum()), 'names', len(table) - 1)
 
 code = np.where(sea, 15, d8).astype(np.uint8) | (cut.astype(np.uint8) << 4)
+if os.path.exists(TOPO + '/RELIEF/GROSSIER.shp'):
+    rough = rasterize([g for g, _ in shapes(TOPO + '/RELIEF/GROSSIER.shp')], out_shape=(R, C), transform=grid).astype(bool) & ~sea
+    code[rough] |= 32; log('land with a coarser terrain model, km2', round(rough.sum() * KM2, 2)); del rough
 shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT); blocks = []; total = 0
 def block(a, r, c, fill):
     b = np.full((BLOCK, BLOCK), fill, a.dtype); p = a[r * BLOCK:(r + 1) * BLOCK, c * BLOCK:(c + 1) * BLOCK]; b[:p.shape[0], :p.shape[1]] = p; return b
@@ -301,7 +319,7 @@ for r in range(-(-R // BLOCK)):
         with open(f'{OUT}/{r}-{c}.bin', 'wb') as f: f.write(gz)
         blocks.append(f'{r}-{c}'); total += len(gz)
 with open(f'{OUT}/meta.json', 'w') as f:
-    json.dump(dict(utm=CONF['utm'], south=CONF['south'], x0=tr.c, y0=tr.f, cell=CELL, rows=R, cols=C, block=BLOCK, cutM=CUT_M, blocks=blocks, names=table, **({'places': True} if CONF.get('places') else {})), f, ensure_ascii=False, separators=(',', ':'))
+    json.dump(dict(utm=CONF['utm'], south=CONF['south'], x0=tr.c, y0=tr.f, cell=CELL, rows=R, cols=C, block=BLOCK, cutM=CUT_M, blocks=blocks, names=table, **({'places': True} if CONF.get('places') else {}), **({'streams': streams} if streams else {})), f, ensure_ascii=False, separators=(',', ':'))
 if len(sys.argv) > 4:   # for check.py
     np.savez(sys.argv[4], acc=acc, sea=sea, cut=cut)
 log(len(blocks), 'blocks', round(total / 1e6, 2), 'MB')
