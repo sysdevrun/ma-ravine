@@ -35,8 +35,11 @@ export interface Site {
     water: string;
     waterShort: string;
     cell: number;
-    /** Settings of scripts/flow/flow.py. `ponds.below`: the droplet stops in the ponds lower than this (m). */
-    flow: { ponds?: { below: number } };
+    /**
+     * Settings of scripts/flow/flow.py. `ponds.below`: the droplet stops in the ponds lower than this (m). `underground`: it follows the
+     * watercourses mapped below the ground. `folder`: where the flow data are published, "flow" if absent.
+     */
+    flow: { ponds?: { below: number }; underground?: boolean; folder?: string };
     /** Replaces the note on the dashed parts of a path. */
     cutNote?: string;
     /** Shown when the path crosses the part of the territory whose terrain model is coarser. */

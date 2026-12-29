@@ -54,6 +54,8 @@
       380500,
       7692500
     ],
-    "block": 256
+    "block": 256,
+    "underground": true,
+    "folder": "flow-2"
   }
 }

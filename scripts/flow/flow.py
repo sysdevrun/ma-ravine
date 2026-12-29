@@ -14,6 +14,8 @@ With a coarse terrain model (`bed`, in metres), the mapped watercourses are firs
 blur the narrow ravines, and the water would leave them on flat ground.
 Where `ponds` is set, a water surface of BD TOPO lying less than `ponds.below` metres above sea level (median of the terrain
 model) is an end of its own, like the sea: the droplet stops in it. The others are crossed as before.
+Where `underground` is set, the water follows the watercourses that BD TOPO maps below the ground (culverts under a town or a road): a trench is
+dug along those that underground.py keeps and that the water does not follow already.
 Where few watercourses have a name (`places`), the path is told with the names of the places written by gpkg.sh or border.py; with
 `streams` too, a named watercourse comes before the district.
 Each block of 256 x 256 cells (`block` in meta.json) is gzipped: one byte per cell for the direction, then
@@ -28,6 +30,7 @@ import gzip, json, os, shutil, sys, time
 import numpy as np, numba as nb, rasterio, shapefile, shapely
 from rasterio.features import rasterize
 from shapely import STRtree
+import underground
 
 TERRITORY, DEM, TOPO = sys.argv[1:4]
 HOME = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../territories', TERRITORY)
@@ -204,6 +207,9 @@ if CONF.get('landBorder'):
     line = shapely.union_all([g for g, _ in shapes(TOPO + '/HYDROGRAPHIE/LIMITE_TERRE_MER.shp')])
     shore = rasterize([shapely.buffer(line, SHORE_M)], out_shape=(R, C), transform=grid, all_touched=True).astype(bool)
 
+def cell(x, y): return int((tr.f - y) / CELL), int((x - tr.c) / CELL)
+def around(a, r, c, n): return a[max(r - n, 0):r + n + 1, max(c - n, 0):c + n + 1]
+
 if CONF.get('bed'):
     lines = [g for g, _ in shapes(TOPO + '/HYDROGRAPHIE/TRONCON_HYDROGRAPHIQUE.shp')]
     bed = rasterize(lines, out_shape=(R, C), transform=grid).astype(bool) & ~sea
@@ -225,6 +231,24 @@ if lost.any():   # only behind a land border: scraps cut off by the border line
 if CONF.get('noisy'):   # RGE ALTI under the forest: remove the false pits, then start again
     log('hollows filled, large ones kept', raise_pits(raw, par, order, round(SMALL_KM2 / KM2), 0.1))
     del z, par, order; z = raw.copy(); par, order = flood(z, sea, shore, pond)
+def follow_underground():
+    """Digs in z the underground watercourses that the water would leave. Returns how many."""
+    lines, out = underground.sections(TOPO, lambda x, y: around(raw, *cell(x, y), 1).min()); log('underground sections kept', len(lines), 'left out', out)
+    y = z.copy(); carve(y, par, order); d = directions(y, par, sea); del y; acc, _ = accumulate(d); dug = 0
+    def wettest(p):
+        r, c = cell(*p); w = around(acc, r, c, 2); i, j = np.unravel_index(w.argmax(), w.shape); return max(r - 2, 0) + i, max(c - 2, 0) + j
+    for line in lines:
+        (r, c), end = wettest(line[0]), wettest(line[-1]); near = np.hypot(r - end[0], c - end[1]) <= 3
+        while not near and d[r, c] < 8: k = d[r, c]; r += DR[k]; c += DC[k]; near = np.hypot(r - end[0], c - end[1]) <= 3
+        if near: continue
+        dug += 1; far = np.r_[0, np.hypot(*np.diff(line, axis=0).T).cumsum()]; t = np.arange(0, far[-1] + 2, 2.0).clip(0, far[-1]); low = np.inf; last = None
+        for r, c in map(cell, np.interp(t, far, line[:, 0]), np.interp(t, far, line[:, 1])):
+            if (r, c) == last: continue
+            if sea[r, c]: break
+            last = r, c; low = min(low, np.where(around(sea, r, c, 1), np.inf, around(raw, r, c, 1)).min()) - 0.01; z[r, c] = min(z[r, c], low)   # always down
+    return dug
+if CONF.get('underground'):
+    log('followed below the ground', follow_underground()); par, order = flood(z, sea, shore, pond)
 del shore
 carve(z, par, order); del order
 cut = np.zeros((R, C), np.bool_)   # by strips, and each array freed as soon as possible: Guyane has 337 million cells
@@ -238,7 +262,8 @@ def watercourses():
     """Names of the watercourses along the network: (table, number per cell)."""
     geoms, names = [], []
     for g, a in shapes(TOPO + '/HYDROGRAPHIE/TRONCON_HYDROGRAPHIQUE.shp'):
-        if a['NOM_C_EAU']: geoms.append(g); names.append(a['NOM_C_EAU'])
+        # "Bras Rouge/Rivière Saint-Étienne": the section's own name, then the river it is counted in.
+        if a['NOM_C_EAU']: geoms.append(g); names.append(a['NOM_C_EAU'].split('/')[0].strip())
     table = [''] + sorted(set(names)); num = {n: i for i, n in enumerate(table)}
     cells = np.flatnonzero(acc.ravel() >= NAME_MIN_UPSTREAM_KM2 / KM2)
     number = np.array([num[n] for n in names], np.uint16); tree = STRtree(geoms); name = np.zeros(R * C, np.uint16)

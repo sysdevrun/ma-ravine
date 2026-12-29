@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 id="${1:?territory}"
 BASE=$(jq -r .site "territories/$id/site.json")
+flow=$(jq -r '.flow.folder // "flow"' "territories/$id/site.json")
 fail() { echo "FAIL: $*"; exit 1; }
 
 # The invalidation may still be in flight right after the upload: compare with the build.
@@ -14,8 +15,8 @@ for i in 1 2 3 4 5 6; do
   sleep 10
 done
 curl -sf "$BASE$want" | grep -c 'tiles.sysdev.re' >/dev/null || fail "$want"
-read -r block bytes < <(curl -sf "$BASE/flow/meta.json" | jq -r '"\(.blocks[(.blocks | length) / 2 | floor]) \(3 * .block * .block)"')
-[ "$(curl -sf "$BASE/flow/$block.bin" | gunzip | wc -c)" = "$bytes" ] || fail "flow/$block.bin"
+read -r block bytes < <(curl -sf "$BASE/$flow/meta.json" | jq -r '"\(.blocks[(.blocks | length) / 2 | floor]) \(3 * .block * .block)"')
+[ "$(curl -sf "$BASE/$flow/$block.bin" | gunzip | wc -c)" = "$bytes" ] || fail "$flow/$block.bin"
 code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/nope")
 [ "$code" = 404 ] || fail "/nope returned $code (expected 404)"
 terrain=$(jq -r .terrain "territories/$id/site.json")

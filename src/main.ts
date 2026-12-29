@@ -10,7 +10,7 @@ const result = document.getElementById('result')!;
 let flow: ReturnType<typeof openFlow> | null = null;
 /** The index is read once; a failed read is tried again on the next click. */
 function getFlow() {
-    flow ??= openFlow('/flow').catch((e: unknown) => {
+    flow ??= openFlow(`/${SITE.flow.folder ?? 'flow'}`).catch((e: unknown) => {
         flow = null;
         throw e;
     });
