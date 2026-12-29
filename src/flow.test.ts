@@ -128,6 +128,23 @@ describe('Saint-Barthélemy: low ponds and places', () => {
     });
 });
 
+describe('Saint-Martin: ravines, places and both sides of the border', () => {
+    const { flow } = open('sxm');
+    it.each([
+        ['below Pic Paradis', 18.076, -63.052, 'Ravine du Colombier', false, 'sea', 'Anse des Pères'],
+        // From the Dutch side, across the edge of the fine terrain model, to the French one.
+        ['Defiance', 18.04743, -63.03283, 'Ravine du Quartier', true, 'pond', 'Étang aux Poissons'],
+        ['Saint Peters', 18.05542, -63.07262, "Mary's Fancy", true, 'pond', 'Freshwater Pond'],
+        ['Philipsburg', 18.033, -63.037, "Upper Prince's Quarter", true, 'pond', 'Great Salt Pond'],
+        ['Cole Bay', 18.04347, -63.08006, 'Cole Bay', true, 'pond', 'Simpson Bay Lagoon'],
+    ])('%s', async (_place, lat, lon, through, coarse, kind, name) => {
+        const p = (await flow.path(lon, lat))!;
+        expect(p.names).toContain(through);
+        expect(p.coarse).toBe(coarse);
+        expect(p.end).toEqual({ kind, name });
+    });
+});
+
 describe.each(all)('territory %s', (id) => {
     const { meta, site, flow } = open(id);
     it('has flow data that match its settings', () => {

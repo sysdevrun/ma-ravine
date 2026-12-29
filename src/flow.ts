@@ -20,6 +20,8 @@ export interface FlowMeta {
     names: string[];
     /** The names are those of the places crossed (districts, coves, ponds), not of watercourses. */
     places?: boolean;
+    /** With `places`: the first names, this many, are watercourses all the same. */
+    streams?: number;
     /** For each block, indices of the blocks its droplets usually cross. Absent from older copies in cache. */
     next?: number[][];
 }
@@ -32,6 +34,8 @@ export interface DropPath {
     cuts: [number, number][];
     /** Named watercourses in the order the droplet reaches them. */
     names: string[];
+    /** Whether it runs where the terrain model is a coarser one. */
+    coarse: boolean;
     /** Where it stops: the sea, or a pond almost at sea level; with its name (cove, pond) if the data give one. */
     end: { kind: 'sea' | 'pond'; name?: string };
 }
@@ -44,6 +48,8 @@ const DC = [1, 1, 0, -1, -1, -1, 0, 1];
 const COAST = 8;
 const POND = 9;
 const SEA = 15;
+const CUT = 16;
+const COARSE = 32;
 // The next numbers are for cells of 10 m and more; the grid of Saint-Barthélemy (2 m) counts five times as many.
 /** Names carried by fewer cells than this are crossings or noise. */
 const MIN_NAME_CELLS = 10;
@@ -132,6 +138,7 @@ export class Flow {
         const cut: boolean[] = [];
         const runs: { name: number; cells: number }[] = [];
         const end: DropPath['end'] = { kind: 'sea' };
+        let coarse = false;
         for (let step = 0; ; step++) {
             if (step > rows * cols) throw new Error('loop in the flow directions');
             const key = this.key(r, c);
@@ -140,7 +147,8 @@ export class Flow {
             const d = code & 15;
             if (d === SEA) break;
             xy.push([x0 + (c + 0.5) * cell, y0 - (r + 0.5) * cell]);
-            cut.push((code & 16) !== 0);
+            cut.push((code & CUT) !== 0);
+            coarse ||= (code & COARSE) !== 0;
             if (d === POND) end.kind = 'pond';
             // With places, the last cell carries the name of the cove or of the pond.
             if (name && this.meta.places && (d === COAST || d === POND)) end.name = this.meta.names[name]!;
@@ -149,15 +157,18 @@ export class Flow {
                 if (i === -1) runs.push({ name, cells: 1 });
                 else {
                     runs[i]!.cells++;
-                    // Back in a river already followed: what came in between was the mouth of a tributary.
-                    runs.length = i + 1;
+                    // Back in a river already followed: what came in between was the mouth of a tributary. Back in a
+                    // district, the watercourses met since then have still been followed.
+                    const streams = this.meta.streams ?? 0;
+                    const later = name <= streams ? [] : runs.slice(i + 1).filter((q) => q.name <= streams);
+                    runs.splice(i + 1, Infinity, ...later);
                 }
             }
             if (d === COAST || d === POND) break;
             r += DR[d]!;
             c += DC[d]!;
         }
-        return { ...this.describe(xy, cut, runs), end };
+        return { ...this.describe(xy, cut, runs), coarse, end };
     }
 
     private describe(xy: [number, number][], cut: boolean[], runs: { name: number; cells: number }[]): DropPath {
@@ -179,6 +190,7 @@ export class Flow {
             dist,
             cuts: cuts.filter(([a, b]) => b - a > MIN_CUT_CELLS * this.fine),
             names: runs.filter(told).map((q) => this.meta.names[q.name]!),
+            coarse: false,
             end: { kind: 'sea' },
         };
     }

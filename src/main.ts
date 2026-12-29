@@ -65,7 +65,7 @@ function describe(p: DropPath, z?: number[]): void {
     const total = p.dist.at(-1)!;
     const pond = p.end.kind === 'pond';
     // "Étang Saint-Jean" says it, "Grande Saline" does not.
-    const water = p.end.name && !/étang/i.test(p.end.name) ? `Étang : ${p.end.name}` : p.end.name;
+    const water = p.end.name && !/étang|pond|lagoon/i.test(p.end.name) ? `Étang : ${p.end.name}` : p.end.name;
     const last = pond ? (water ?? 'Un petit étang') : p.end.name ? `${SITE.sea} : ${p.end.name}` : SITE.sea;
     const steps = p.names.length || p.end.name || pond
         ? `<ol class="steps">${p.names.map((n) => `<li>${esc(n)}</li>`).join('')}<li class="sea">${esc(last)}</li></ol>`
@@ -75,6 +75,7 @@ function describe(p: DropPath, z?: number[]): void {
     if (pond) notes.push(`La goutte s’arrête dans cet étang : son eau est presque au niveau de la mer (moins de ${SITE.flow.ponds!.below} m au-dessus).`);
     if (p.cuts.length)
         notes.push(SITE.cutNote ?? 'En pointillés, le tracé traverse un obstacle : rebord de cratère, remblai de route… En réalité, l’eau s’y infiltre, s’y accumule ou passe dessous.');
+    if (p.coarse && SITE.coarseNote) notes.push(SITE.coarseNote);
     const soaks = infiltration(p.coords[0]!);
     if (soaks) notes.push(soaks);
     result.innerHTML = `${steps}<dl>${facts}</dl><div class="profile"></div>${notes.map((n) => `<p class="note">${n}</p>`).join('')}`;
