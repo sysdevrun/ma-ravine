@@ -46,7 +46,7 @@ jobs:
       fail-fast: false
       matrix:
         # One site per folder of territories/.
-        id: [re, yt, mq, gp, gf, mu]
+        id: [re, yt, mq, gp, gf, mu, corsica]
     permissions:
       contents: read
       id-token: write # OIDC: short-lived AWS credentials, no access key stored

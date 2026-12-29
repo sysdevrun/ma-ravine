@@ -24,6 +24,8 @@ describe('projection (reference: PROJ)', () => {
         [45.15, -12.8, 516279.14789, 8584976.63442, 38, true],
         [-54, 3, 166476.93299, 332050.47474, 22, false],
         [-52.3, 4.9, 355855.43844, 541750.16356, 22, false],
+        [9.15, 42.3, 512364.12419, 4683096.64724, 32, false],
+        [8.6, 41.4, 466563.5514, 4583239.58894, 32, false],
     ])('%f %f', (lon, lat, x, y, utm, south) => {
         const z = { utm, south };
         const p = toUtm(lon, lat, z);
@@ -85,6 +87,11 @@ describe('known rivers of the other territories', () => {
         ['yt', 'Combani', -12.78, 45.14, 'Mro wa Ourovéni'],
         ['gf', 'Camopi', 3.17, -52.34, 'l\'Oyapock'],
         ['gf', 'Maripasoula', 3.64, -54.03, 'le Maroni'],
+        ['corsica', 'Lac de Melo', 42.215, 9.03, 'le Tavignano'],
+        ['corsica', 'Asco', 42.45, 9.03, 'le Golo'],
+        ['corsica', 'Levie', 41.7, 9.12, 'Rivière u Rizzanese'],
+        // The terrain model has no elevation there: filled.
+        ['corsica', 'Calacuccia', 42.335, 9.01, 'le Golo'],
         ['mu', 'Black River Gorges', -20.4, 57.43, 'Black River'],
         ['mu', 'Grand Bassin', -20.417, 57.492, 'Rivière Savanne'],
         ['mu', 'Moka', -20.23, 57.55, 'Grand River North West'],
