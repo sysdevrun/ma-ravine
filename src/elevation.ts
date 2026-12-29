@@ -1,7 +1,11 @@
 /** Ground elevation along a path, read from the Terrain-RGB tiles already used by the map. */
 import { terrainArchive } from './map';
+import { SITE } from './territory';
 
-const Z = 12; // about 18 m per pixel at the island's latitude
+/** Zoom 12, about 18 m per pixel at the island's latitude; 4.5 m along the paths of a fine grid. */
+const Z = SITE.cell < 10 ? 14 : 12;
+/** Points averaged on each side: the pixels are wider than a ravine bed. */
+const HALF = SITE.cell < 10 ? 5 : 2;
 const SIZE = 512;
 const tiles = new Map<string, Promise<Uint8ClampedArray | null>>();
 
@@ -37,9 +41,8 @@ export async function elevations(coords: [number, number][]): Promise<number[]> 
             return Math.max(0, -10000 + (d[i]! * 65536 + d[i + 1]! * 256 + d[i + 2]!) * 0.1);
         }),
     );
-    // The pixels are wider than a ravine bed: average over 5 points.
     return raw.map((_, i) => {
-        const w = raw.slice(Math.max(0, i - 2), i + 3);
+        const w = raw.slice(Math.max(0, i - HALF), i + HALF + 1);
         return w.reduce((a, b) => a + b, 0) / w.length;
     });
 }

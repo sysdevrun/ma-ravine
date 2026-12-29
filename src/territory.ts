@@ -21,6 +21,10 @@ export interface Site {
     namesFrom: string;
     /** What a small watercourse is called, alone, with "un" and with "de les". "ravine" when absent from site.json. */
     stream: { name: string; one: string; all: string };
+    /** "de ravine en rivière, jusqu’à l’océan" in the page description, when that is not right. */
+    route?: string;
+    /** Where the droplet ends, on the home page, when it is not only the sea. */
+    goal?: string;
     /** Longer credits required by a source (HTML), in the panel. */
     credits?: string;
     /** Highest elevation (m): the relief tints are spread up to it. */
@@ -31,6 +35,8 @@ export interface Site {
     water: string;
     waterShort: string;
     cell: number;
+    /** Settings of scripts/flow/flow.py. `ponds.below`: the droplet stops in the ponds lower than this (m). */
+    flow: { ponds?: { below: number } };
     /** Replaces the note on the dashed parts of a path. */
     cutNote?: string;
     /** Where rain mostly soaks in: west, south, east, north, and the note to show. */

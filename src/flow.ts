@@ -18,11 +18,13 @@ export interface FlowMeta {
     cutM: number;
     blocks: string[];
     names: string[];
+    /** The names are those of the places crossed (districts, coves, ponds), not of watercourses. */
+    places?: boolean;
     /** For each block, indices of the blocks its droplets usually cross. Absent from older copies in cache. */
     next?: number[][];
 }
 export interface DropPath {
-    /** Smoothed path, longitude / latitude, from the click to the coast. */
+    /** Smoothed path, longitude / latitude, from the click to the end. */
     coords: [number, number][];
     /** Distance from the start at each point (m). */
     dist: number[];
@@ -30,6 +32,8 @@ export interface DropPath {
     cuts: [number, number][];
     /** Named watercourses in the order the droplet reaches them. */
     names: string[];
+    /** Where it stops: the sea, or a pond almost at sea level; with its name (cove, pond) if the data give one. */
+    end: { kind: 'sea' | 'pond'; name?: string };
 }
 export const zone = (m: FlowMeta): Zone => ({ utm: m.utm ?? 40, south: m.south ?? true });
 export type LoadBlock = (key: string) => Promise<Uint8Array>;
@@ -38,7 +42,9 @@ export type LoadBlock = (key: string) => Promise<Uint8Array>;
 const DR = [0, 1, 1, 1, 0, -1, -1, -1];
 const DC = [1, 1, 0, -1, -1, -1, 0, 1];
 const COAST = 8;
+const POND = 9;
 const SEA = 15;
+// The next numbers are for cells of 10 m and more; the grid of Saint-Barthélemy (2 m) counts five times as many.
 /** Names carried by fewer cells than this are crossings or noise. */
 const MIN_NAME_CELLS = 10;
 /** Shorter cuts are details of the terrain model, not a real obstacle. */
@@ -50,6 +56,8 @@ export class Flow {
     /** Position of each block in `meta.blocks`. */
     private readonly known: Map<string, number>;
     private readonly zone: Zone;
+    /** Cells per 10 m, 1 on the coarser grids. */
+    private readonly fine: number;
     private readonly loaded = new Map<string, Uint8Array>();
     private readonly cache = new Map<string, Promise<Uint8Array>>();
 
@@ -58,6 +66,7 @@ export class Flow {
         private readonly load: LoadBlock,
     ) {
         this.zone = zone(meta);
+        this.fine = Math.max(1, Math.round(10 / meta.cell));
         this.known = new Map(meta.blocks.map((key, i) => [key, i]));
     }
 
@@ -99,14 +108,15 @@ export class Flow {
 
     private async landNear(r: number, c: number): Promise<[number, number] | null> {
         const around: [number, number, number][] = [];
-        for (let a = -SNAP; a <= SNAP; a++) for (let b = -SNAP; b <= SNAP; b++) around.push([a * a + b * b, r + a, c + b]);
+        const near = SNAP * this.fine;
+        for (let a = -near; a <= near; a++) for (let b = -near; b <= near; b++) around.push([a * a + b * b, r + a, c + b]);
         around.sort((p, q) => p[0] - q[0]);
         for (const [, y, x] of around) if ((await this.cell(y, x)).code !== SEA) return [y, x];
         return null;
     }
 
     /**
-     * The path to the sea, or null when the point is not on the island. `onProgress` gets the path
+     * The path to the sea (or to a low pond), or null when the point is not on the island. `onProgress` gets the path
      * known so far each time the droplet has to wait for a block.
      */
     async path(lon: number, lat: number, onProgress?: (p: DropPath) => void): Promise<DropPath | null> {
@@ -121,6 +131,7 @@ export class Flow {
         const xy: [number, number][] = [];
         const cut: boolean[] = [];
         const runs: { name: number; cells: number }[] = [];
+        const end: DropPath['end'] = { kind: 'sea' };
         for (let step = 0; ; step++) {
             if (step > rows * cols) throw new Error('loop in the flow directions');
             const key = this.key(r, c);
@@ -130,7 +141,10 @@ export class Flow {
             if (d === SEA) break;
             xy.push([x0 + (c + 0.5) * cell, y0 - (r + 0.5) * cell]);
             cut.push((code & 16) !== 0);
-            if (name) {
+            if (d === POND) end.kind = 'pond';
+            // With places, the last cell carries the name of the cove or of the pond.
+            if (name && this.meta.places && (d === COAST || d === POND)) end.name = this.meta.names[name]!;
+            else if (name) {
                 const i = runs.findIndex((q) => q.name === name);
                 if (i === -1) runs.push({ name, cells: 1 });
                 else {
@@ -139,11 +153,11 @@ export class Flow {
                     runs.length = i + 1;
                 }
             }
-            if (d === COAST) break;
+            if (d === COAST || d === POND) break;
             r += DR[d]!;
             c += DC[d]!;
         }
-        return this.describe(xy, cut, runs);
+        return { ...this.describe(xy, cut, runs), end };
     }
 
     private describe(xy: [number, number][], cut: boolean[], runs: { name: number; cells: number }[]): DropPath {
@@ -155,14 +169,17 @@ export class Flow {
             if (!on) return;
             const last = cuts.at(-1);
             // Pieces less than 5 cells apart belong to the same obstacle.
-            if (last && i - last[1] <= 5) last[1] = Math.min(i + 1, cut.length - 1);
+            if (last && i - last[1] <= 5 * this.fine) last[1] = Math.min(i + 1, cut.length - 1);
             else cuts.push([Math.max(0, i - 1), Math.min(i + 1, cut.length - 1)]);
         });
+        // The place where the droplet falls is told even when it leaves it at once.
+        const told = (q: { cells: number }, i: number) => q.cells >= MIN_NAME_CELLS * this.fine || (this.meta.places && i === 0);
         return {
             coords: smooth.map(([a, b]) => toLonLat(a, b, this.zone)),
             dist,
-            cuts: cuts.filter(([a, b]) => b - a > MIN_CUT_CELLS),
-            names: runs.filter((q) => q.cells >= MIN_NAME_CELLS).map((q) => this.meta.names[q.name]!),
+            cuts: cuts.filter(([a, b]) => b - a > MIN_CUT_CELLS * this.fine),
+            names: runs.filter(told).map((q) => this.meta.names[q.name]!),
+            end: { kind: 'sea' },
         };
     }
 }

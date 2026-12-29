@@ -25,6 +25,7 @@ describe('projection (reference: PROJ)', () => {
         [-54, 3, 166476.93299, 332050.47474, 22, false],
         [-52.3, 4.9, 355855.43844, 541750.16356, 22, false],
         [9.15, 42.3, 512364.12419, 4683096.64724, 32, false],
+        [-62.85, 17.9, 515888.33435593, 1979128.37967587, 20, false],
         [8.6, 41.4, 466563.5514, 4583239.58894, 32, false],
     ])('%f %f', (lon, lat, x, y, utm, south) => {
         const z = { utm, south };
@@ -102,13 +103,38 @@ describe('known rivers of the other territories', () => {
     });
 });
 
+describe('Saint-Barthélemy: low ponds and places', () => {
+    const { flow } = open('bl');
+    it.each([
+        ['Lurin', 17.893, -62.84, 'Lurin', 'pond', 'Étang Saint-Jean'],
+        ['north of Grande Saline', 17.897, -62.8255, 'La Grande Saline', 'pond', 'Grande Saline'],
+        ['above Grand Cul-de-Sac', 17.905, -62.804, 'Grand Cul-de-Sac', 'pond', 'Grand Étang'],
+        // The pond is close, but the water of this side goes to the beach.
+        ['east of Saint-Jean', 17.8985, -62.834, 'Saint-Jean', 'sea', 'Baie de Saint-Jean'],
+        ['Vitet', 17.905, -62.811, 'Vitet', 'sea', 'Anse de Marigot'],
+        ['Gustavia', 17.897, -62.8485, 'Gustavia', 'sea', 'Rade de Gustavia'],
+    ])('%s', async (_place, lat, lon, first, kind, name) => {
+        const p = (await flow.path(lon, lat))!;
+        expect(p.names[0]).toBe(first);
+        expect(p.end).toEqual({ kind, name });
+    });
+    it('starts and ends in the pond when the droplet falls in it', async () => {
+        const p = (await flow.path(-62.838, 17.9004))!;
+        expect(p.end).toEqual({ kind: 'pond', name: 'Étang Saint-Jean' });
+        expect(p.coords.length).toBe(1);
+    });
+    it('knows no pond elsewhere', async () => {
+        expect((await open('gp').flow.path(-61.7, 16.17))!.end).toEqual({ kind: 'sea' });
+    });
+});
+
 describe.each(all)('territory %s', (id) => {
     const { meta, site, flow } = open(id);
     it('has flow data that match its settings', () => {
         expect(meta.cell).toBe(site.cell);
         expect(meta.next?.length).toBe(meta.blocks.length);
     });
-    it('reaches the coast from everywhere', async () => {
+    it('reaches the coast, or a low pond, from everywhere', async () => {
         const [[w, s], [e, n]] = site.bounds;
         // Fewer droplets where the paths are long (Guyane).
         const steps = meta.cell > 10 ? 12 : 30;
@@ -123,6 +149,11 @@ describe.each(all)('territory %s', (id) => {
                 const [x, y] = toUtm(...p.coords.at(-1)!, zone(meta));
                 const r = Math.floor((meta.y0 - y) / meta.cell);
                 const c = Math.floor((x - meta.x0) / meta.cell);
+                if (p.end.kind === 'pond') {
+                    expect(site.flow.ponds).toBeDefined();
+                    expect((await flow['cell'](r, c)).code & 15).toBe(9);
+                    continue;
+                }
                 let sea = false;
                 for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) sea ||= ((await flow['cell'](r + a, c + b)).code & 15) === 15;
                 expect(sea, `${lon} ${lat}`).toBe(true);

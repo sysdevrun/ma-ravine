@@ -14,6 +14,8 @@ const site = { stream, ...JSON.parse(readFileSync(join(home, 'site.json'), 'utf8
 /** HTML pieces of index.html made from the settings. */
 const made: Record<string, string> = {
     links: [site.relief, ...site.sources].map((s) => `<a href="${s.url}">${s.label}</a>`).join(', '),
+    route: site.route ?? `de ${site.stream.name} en rivière, jusqu’à ${site.water}`,
+    goal: site.goal ?? site.water,
     creditsNote: site.credits ? `<p>${site.credits}</p>` : '',
 };
 
