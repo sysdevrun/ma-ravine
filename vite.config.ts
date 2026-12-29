@@ -7,8 +7,9 @@ import type { Site } from './src/territory';
 /** One site per territory: VITE_TERRITORY=gp npm run dev. */
 const id = process.env.VITE_TERRITORY ?? 're';
 const home = join(import.meta.dirname, 'territories', id);
-if (!/^[a-z]{2}$/.test(id) || !existsSync(home)) throw new Error(`Unknown territory ${id}`);
-const site = JSON.parse(readFileSync(join(home, 'site.json'), 'utf8')) as Site;
+if (!/^[a-z]+$/.test(id) || !existsSync(home)) throw new Error(`Unknown territory ${id}`);
+const stream: Site['stream'] = { name: 'ravine', one: 'une ravine', all: 'des ravines' };
+const site = { stream, ...JSON.parse(readFileSync(join(home, 'site.json'), 'utf8')) } as Site;
 
 /** HTML pieces of index.html made from the settings. */
 const made: Record<string, string> = {

@@ -13,6 +13,7 @@ const DROPS = {
     yt: { combani: '#-12.78000,45.14000', sud: '#-12.95000,45.13000' },
     gf: { saul: '#3.62000,-53.21000', maripasoula: '#3.64000,-54.03000' },
     mu: { curepipe: '#-20.32000,57.52000', chamarel: '#-20.42000,57.39000' },
+    corsica: { corte: '#42.21500,9.04000', bavella: '#41.80000,9.22000' },
 }[id];
 const PAGES = { home: '', ...DROPS, relief: Object.values(DROPS)[0] };
 mkdirSync('screens', { recursive: true });

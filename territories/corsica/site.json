@@ -1,0 +1,45 @@
+{
+  "name": "Corse",
+  "inName": "en Corse",
+  "ofName": "de la Corse",
+  "land": "l’île",
+  "landHint": "Touchez un point de l’île",
+  "site": "https://ma-ravine-corsica.sysdev.re",
+  "bounds": [
+    [8.53, 41.35],
+    [9.57, 43.02]
+  ],
+  "terrain": "corse",
+  "relief": {
+    "label": "IGN LiDAR HD",
+    "url": "https://geoservices.ign.fr/lidarhd"
+  },
+  "basemap": "france",
+  "sources": [
+    {
+      "label": "IGN BD TOPO",
+      "url": "https://geoservices.ign.fr/bdtopo"
+    }
+  ],
+  "namesFrom": "de la BD TOPO de l’IGN",
+  "stream": { "name": "ruisseau", "one": "un cours d’eau", "all": "des cours d’eau" },
+  "top": 2706,
+  "sea": "Mer Méditerranée",
+  "water": "la mer",
+  "waterShort": "Mer",
+  "cell": 10,
+  "cutNote": "En pointillés, le tracé passe plus bas que le relief mesuré : barrage, remblai de route, cuvette… En réalité, l’eau s’y accumule, s’y infiltre ou passe dessous.",
+  "infiltration": [
+    {
+      "box": [9.13, 41.365, 9.24, 41.415],
+      "note": "Autour de Bonifacio, le plateau est calcaire : une grande partie de la pluie s’y infiltre, ce tracé est théorique."
+    }
+  ],
+  "flow": {
+    "epsg": 25832,
+    "sourceEpsg": 2154,
+    "utm": 32,
+    "south": false,
+    "block": 256
+  }
+}

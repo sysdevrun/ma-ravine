@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="Où va l’eau de pluie ? Touchez un point {{ofName}} et suivez une goutte d’eau, de ravine en rivière, jusqu’à {{water}}." />
+    <meta name="description" content="Où va l’eau de pluie ? Touchez un point {{ofName}} et suivez une goutte d’eau, de {{stream.name}} en rivière, jusqu’à {{water}}." />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Ma ravine · le chemin d’une goutte d’eau {{inName}}</title>
@@ -28,7 +28,7 @@
         <summary>D’où vient ce tracé ?</summary>
         <p>
           Les pentes sont calculées tous les {{cell}} m à partir du relief {{relief.label}}. À chaque pas, la goutte
-          prend la descente la plus forte. Les noms des ravines viennent {{namesFrom}}.
+          prend la descente la plus forte. Les noms {{stream.all}} viennent {{namesFrom}}.
         </p>
         <p>
           C’est un chemin théorique : ni l’infiltration, ni les canalisations, ni les crues ne sont prises en

@@ -1,6 +1,6 @@
 # Ma ravine
 
-Maps of the French overseas departments, with the IGN terrain, and of Mauritius. A click drops a water droplet, which runs down to
+Maps of the French overseas departments and Corsica, with the IGN terrain, and of Mauritius. A click drops a water droplet, which runs down to
 the sea: path, named ravines and rivers in order, distance, elevation profile (point at it to find the
 place on the map).
 
@@ -11,6 +11,7 @@ place on the map).
 | https://ma-ravine-mq.sysdev.re | Martinique | RGE ALTI 1 m | 10 m | 3.3 MB |
 | https://ma-ravine-yt.sysdev.re | Mayotte | RGE ALTI 1 m | 10 m | 1.0 MB |
 | https://ma-ravine-gf.sysdev.re | Guyane | RGE ALTI 5 m | 20 m | 57 MB |
+| https://ma-ravine-corsica.sysdev.re | Corsica | LiDAR HD 50 cm | 10 m | 21 MB |
 | https://ma-ravine-mu.sysdev.re | Mauritius (main island) | Google GEM-15, 15 m | 15 m | 2.1 MB |
 
 Static sites (Vite, TypeScript, MapLibre), no backend, one per folder of `territories/`: `site.json` holds its
@@ -34,12 +35,15 @@ that at least 5 % of its droplets cross; a click loads them together. 97 % of th
 their blocks at once, for about 80 kB loaded in excess. The path is drawn as the blocks arrive.
 
 Limits: no infiltration (strong on the volcano of La Réunion and the limestone of Grande-Terre and
-Marie-Galante), no pipes, no culverts, 10 to 20 m cells. Guyane borders Suriname and Brazil along rivers: the
+Marie-Galante, and Bonifacio), no pipes, no culverts, 10 to 20 m cells. Guyane borders Suriname and Brazil along rivers: the
 grid stops at the border line, and water follows the French half of the river. Its terrain model is noisy under
 the forest, so small hollows are filled before the computation. `scripts/flow/check.py`
 compares the network with the watercourses of BD TOPO; where at least 5 km² drains through, share within 25 m:
 90 % in La Réunion, 96 % in Mayotte, 89 % in
-Martinique, 86 % in Guadeloupe, 51 % in Guyane (89 % within 100 m).
+Martinique, 94 % in Corsica, 86 % in Guadeloupe, 51 % in Guyane (89 % within 100 m).
+
+LiDAR HD has no elevation in Corsica over 3 km² of the Solenzara airfield and three small water surfaces: tiles.sysdev.re fills them
+with RGE ALTI.
 
 Mauritius is outside the IGN data. Its relief is the terrain model (DTM) of
 [GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1)
@@ -65,6 +69,9 @@ python scripts/flow/predict.py mq
 python scripts/flow/check.py mq work/mq.npz <BD TOPO data folder>
 npm test
 ```
+
+IGN data in another projection than UTM (Corsica: Lambert 93, `sourceEpsg` in `site.json`): run
+`scripts/flow/topo.sh corsica <BD TOPO data folder> work/corsica-topo` first, and give that folder instead of the BD TOPO one.
 
 Outside France, `scripts/flow/osm.sh mu <extract.osm.pbf> work/mu-osm` writes the land and the watercourses of an OpenStreetMap
 extract in a folder that takes the place of the BD TOPO one in these commands. The mosaic is the GEM-15 DTM with its

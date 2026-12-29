@@ -19,6 +19,8 @@ export interface Site {
     sources: { label: string; url: string }[];
     /** "de la BD TOPO de l’IGN": where the names of the watercourses come from. */
     namesFrom: string;
+    /** What a small watercourse is called, alone, with "un" and with "de les". "ravine" when absent from site.json. */
+    stream: { name: string; one: string; all: string };
     /** Longer credits required by a source (HTML), in the panel. */
     credits?: string;
     /** Highest elevation (m): the relief tints are spread up to it. */

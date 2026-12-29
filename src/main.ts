@@ -64,7 +64,7 @@ function describe(p: DropPath, z?: number[]): void {
     const total = p.dist.at(-1)!;
     const steps = p.names.length
         ? `<ol class="steps">${p.names.map((n) => `<li>${esc(n)}</li>`).join('')}<li class="sea">${SITE.sea}</li></ol>`
-        : `<p>La goutte rejoint ${SITE.water} sans passer par une ravine qui porte un nom.</p>`;
+        : `<p>La goutte rejoint ${SITE.water} sans passer par ${SITE.stream.one} qui porte un nom.</p>`;
     const facts = [`<div><dt>Distance</dt><dd>${length(total)}</dd></div>`, `<div><dt>Altitude de départ</dt><dd>${z ? `${fr(z[0]!)} m` : '…'}</dd></div>`].join('');
     const notes: string[] = [];
     if (p.cuts.length)
