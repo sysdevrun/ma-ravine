@@ -52,5 +52,6 @@
     "streams": true,
     "nameWithin": 20,
     "border": { "other": 1231790, "lagoon": 9204905 }
-  }
+  },
+  "basins": { "minKm2": 0.1 }
 }

@@ -40,6 +40,11 @@ export interface Site {
      * watercourses mapped below the ground. `folder`: where the flow data are published, "flow" if absent.
      */
     flow: { ponds?: { below: number }; underground?: boolean; folder?: string };
+    /**
+     * Drainage basins (scripts/flow/basins.py), absent where they are not shown. `minKm2`: smallest basin and sub-basin. `cut`: said of a basin
+     * that goes on beyond the data. `folder`: where they are published, "basins" if absent.
+     */
+    basins?: { minKm2: number; cut?: { part: string; note: string }; folder?: string };
     /** Replaces the note on the dashed parts of a path. */
     cutNote?: string;
     /** Shown when the path crosses the part of the territory whose terrain model is coarser. */

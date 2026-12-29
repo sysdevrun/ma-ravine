@@ -21,6 +21,16 @@
     </header>
     <div id="map" aria-label="Carte du relief {{ofName}}"></div>
     <main id="app" class="panel">
+      <div id="basins" hidden>
+        <button type="button" id="bv" class="switch" role="switch" aria-checked="false"><i></i>Bassin versant</button>
+        <div id="bv-options" hidden>
+          <div class="seg" role="group" aria-label="Affichage des bassins">
+            <button type="button" id="bv-fill" aria-pressed="true">Couleurs</button><button type="button" id="bv-ridge" aria-pressed="false">Lignes de crête</button>
+          </div>
+          <button type="button" id="bv-sub" aria-pressed="false">Sous-bassins</button>
+        </div>
+        <div id="bv-info" aria-live="polite" hidden></div>
+      </div>
       <div id="result" aria-live="polite">
         <p>{{landHint}} : une goutte d’eau y tombe et suit le relief jusqu’à {{goal}}.</p>
       </div>
@@ -33,6 +43,7 @@
         <p>
           C’est un chemin théorique. {{pipes}} Ne l’utilisez pas pour évaluer un risque d’inondation.
         </p>
+        {{basinsNote}}
         {{creditsNote}}
         <p><a href="https://github.com/sysdevrun/ma-ravine">Code source</a></p>
       </details>

@@ -57,5 +57,6 @@
     "block": 256,
     "underground": true,
     "folder": "flow-2"
-  }
+  },
+  "basins": { "minKm2": 1 }
 }

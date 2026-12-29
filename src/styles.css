@@ -234,6 +234,92 @@ summary:focus-visible {
     background: #0a5fd8 !important;
     color: #fff;
 }
+/* The drainage basins: a switch, then its choices. */
+#basins:not([hidden]) {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+}
+#basins button {
+    min-height: 40px;
+    padding: 0 11px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: none;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+}
+#basins button:focus-visible {
+    outline: 2px solid var(--water);
+    outline-offset: 2px;
+}
+#basins .switch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    font-size: 1rem;
+}
+.switch i {
+    width: 42px;
+    height: 24px;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--ink2);
+}
+.switch i::before {
+    content: '';
+    display: block;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--surface);
+}
+.switch[aria-checked='true'] i {
+    background: var(--water);
+}
+.switch[aria-checked='true'] i::before {
+    margin-left: 18px;
+}
+#bv-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+#bv-options[hidden] {
+    display: none;
+}
+#basins .seg {
+    display: flex;
+}
+#basins .seg button:first-child {
+    border-radius: 7px 0 0 7px;
+}
+#basins .seg button:last-child {
+    border-left: 0;
+    border-radius: 0 7px 7px 0;
+}
+#basins button[aria-pressed='true'] {
+    border-color: var(--water);
+    background: var(--water);
+    color: var(--surface);
+}
+#bv-info strong {
+    font-size: 1.1rem;
+}
+#bv-info small {
+    display: block;
+    color: var(--ink2);
+    font-size: 0.875rem;
+}
 @media (max-width: 720px) {
     header {
         justify-content: space-between;

@@ -40,5 +40,6 @@
     "block": 256,
     "ponds": { "below": 1 },
     "places": true
-  }
+  },
+  "basins": { "minKm2": 0.05 }
 }

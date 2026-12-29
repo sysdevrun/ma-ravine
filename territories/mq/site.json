@@ -39,5 +39,6 @@
     "utm": 20,
     "south": false,
     "block": 256
-  }
+  },
+  "basins": { "minKm2": 1 }
 }

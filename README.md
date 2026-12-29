@@ -94,6 +94,33 @@ through the streets.
 - The watercourses come from the BD TOPO edition of 2026-09-15 and the land (`ADMINISTRATIF/COMMUNE`) from the one of 2024-03-15 as before: the newer
   coastline moves many mouths by tens of metres. flow.py was given a folder holding both.
 
+### Drainage basins
+
+The "Bassin versant" switch shows the basins (colours or divide lines), and on demand the sub-basins; the one of the droplet stands out, with its name
+and area, and with sub-basins all those upstream. Nothing is loaded before the switch is turned on.
+
+`scripts/flow/basins.py` computes them from the published flow data, so that a basin and the paths in it always agree; its header
+documents the method and the files. A basin is what drains to one mouth, a sub-basin what drains to one reach between two confluences. Slopes that
+reach the coast through smaller mouths are put together and hatched. A low pond where droplets stop has its own basin.
+
+| Territory | Smallest basin | Basins | Sub-basins | Data |
+|---|---|---|---|---|
+| La Réunion | 1 km² | 171 | 1,273 | 2.3 MB |
+| Guadeloupe | 1 km² | 154 | 744 | 1.6 MB |
+| Martinique | 1 km² | 132 | 466 | 1.1 MB |
+| Mayotte | 50 ha | 113 | 295 | 0.5 MB |
+| Guyane | 20 km² | 37 | 2,363 | 4.5 MB |
+| Corsica | 2 km² | 204 | 2,282 | 3.1 MB |
+| Saint-Barthélemy | 5 ha | 40 and 14 low ponds | 152 | 0.4 MB |
+| Saint-Martin | 10 ha | 32 and 50 low ponds | 336 | 0.9 MB |
+| Mauritius | 1 km² | 133 | 869 | 1.4 MB |
+
+- Areas are counted on the cells; only the outlines are simplified, together, so that neighbours keep the same border.
+- The name is the one of the last watercourse followed for at least 10 cells, where at least half of the basin drains; in Saint-Barthélemy and Saint-Martin, the
+  cove or pond at the end.
+- Guyane: the data stop at the border, so the basins of the Maroni and of the Oyapock are only known in part. The site says so.
+- La Réunion: with the same outlets, 86 to 98 % of shared area with the 17 basins of the map of the DEAL (25/01/2017).
+
 ### Rebuilding the flow data
 
 By hand, because it needs the whole 50 cm terrain and a few GB of memory: download the LiDAR HD MNT or
@@ -106,6 +133,7 @@ pip install -r scripts/flow/requirements.txt
 scripts/flow/dem.sh mq work/mosaic.vrt <BD TOPO data folder> work/mq.tif
 python scripts/flow/flow.py mq work/mq.tif <BD TOPO data folder> work/mq.npz
 python scripts/flow/predict.py mq
+python scripts/flow/basins.py mq work/basins   # needs tippecanoe
 python scripts/flow/check.py mq work/mq.npz <BD TOPO data folder>
 npm test
 ```
@@ -143,7 +171,7 @@ and `SITE_BUCKET`, `DISTRIBUTION_ID` for La Réunion, `SITE_BUCKET_GP`, `DISTRIB
 
 ## Licenses
 
-The code is under the [MIT license](LICENSE). The data in `territories/*/flow/` is derived from IGN LiDAR HD,
+The code is under the [MIT license](LICENSE). The data in `territories/*/flow/` and `basins/` is derived from IGN LiDAR HD,
 RGE ALTI and BD TOPO, © IGN, and for one islet of Saint-Barthélemy Litto3D, © Shom and IGN, [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/):
 keep the attribution to IGN. `territories/sxm/flow/` is derived from Litto3D, © Shom and IGN (Licence Ouverte 2.0), BD TOPO, and the three sources of Mauritius below. `territories/mu/flow/` is derived from GEM-15 © Google
 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), Copernicus GLO-30 (© DLR e.V. 2010-2014 and © Airbus Defence and

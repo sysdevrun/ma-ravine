@@ -17,6 +17,14 @@ done
 curl -sf "$BASE$want" | grep -c 'tiles.sysdev.re' >/dev/null || fail "$want"
 read -r block bytes < <(curl -sf "$BASE/$flow/meta.json" | jq -r '"\(.blocks[(.blocks | length) / 2 | floor]) \(3 * .block * .block)"')
 [ "$(curl -sf "$BASE/$flow/$block.bin" | gunzip | wc -c)" = "$bytes" ] || fail "$flow/$block.bin"
+basins=$(jq -r 'if .basins then .basins.folder // "basins" else "" end' "territories/$id/site.json")
+if [ -n "$basins" ]; then
+  curl -sf "$BASE/$basins/table.json" | jq -e '.bassins | length > 0' >/dev/null || fail "$basins/table.json"
+  for archive in bassins sous-bassins; do
+    code=$(curl -s -o /dev/null -w '%{http_code}' -r 0-126 "$BASE/$basins/$archive.pmtiles")
+    [ "$code" = 206 ] || fail "$basins/$archive.pmtiles returned $code (expected 206)"
+  done
+fi
 code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/nope")
 [ "$code" = 404 ] || fail "/nope returned $code (expected 404)"
 terrain=$(jq -r .terrain "territories/$id/site.json")
