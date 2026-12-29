@@ -1,0 +1,44 @@
+{
+  "name": "Saint-Barthélemy",
+  "inName": "à Saint-Barthélemy",
+  "ofName": "de Saint-Barthélemy",
+  "land": "l’île",
+  "landHint": "Touchez un point de l’île",
+  "site": "https://ma-ravine-bl.sysdev.re",
+  "bounds": [
+    [-62.875, 17.87],
+    [-62.788, 17.93]
+  ],
+  "terrain": "saint-barthelemy",
+  "relief": {
+    "label": "IGN RGE ALTI",
+    "url": "https://geoservices.ign.fr/rgealti"
+  },
+  "basemap": "france",
+  "sources": [
+    {
+      "label": "IGN BD TOPO",
+      "url": "https://geoservices.ign.fr/bdtopo"
+    }
+  ],
+  "namesFrom": "de la BD TOPO de l’IGN",
+  "stream": { "name": "morne", "one": "une ravine", "all": "des quartiers, des anses et des étangs" },
+  "route": "de morne en ravine, jusqu’à la mer ou un étang",
+  "goal": "la mer ou un étang au niveau de la mer",
+  "credits": "Le quartier indiqué est le plus proche : la BD TOPO donne un point par quartier, pas de limites, et ne nomme aucune ravine de l’île. Un îlot absent de RGE ALTI vient de Litto3D® (Shom, IGN, 2019).",
+  "top": 285,
+  "sea": "La mer",
+  "water": "la mer",
+  "waterShort": "Mer",
+  "cell": 2,
+  "cutNote": "En pointillés, le tracé passe plus bas que le relief mesuré : remblai de route, mur, cuvette… En réalité, l’eau s’y accumule, s’y infiltre ou passe dessous.",
+  "infiltration": [],
+  "flow": {
+    "epsg": 5490,
+    "utm": 20,
+    "south": false,
+    "block": 256,
+    "ponds": { "below": 1 },
+    "places": true
+  }
+}

@@ -1,5 +1,5 @@
 /**
- * Elevation profile, from the click (left) to the sea (right). Pointing at it (mouse, finger or arrow
+ * Elevation profile, from the click (left) to the sea or the pond (right). Pointing at it (mouse, finger or arrow
  * keys) gives the matching point of the path, so that a drop in the profile can be found on the map.
  */
 import type { DropPath } from './flow';
@@ -40,7 +40,7 @@ export function profile(p: DropPath, z: number[], target: ProbeTarget): HTMLElem
     el.innerHTML = `<div class="plot" role="slider" tabindex="0" aria-label="Profil d’altitude : situer un point du trajet sur la carte" aria-valuemin="0" aria-valuemax="${Math.round(total)}" aria-valuenow="0" aria-valuetext="Départ, ${fr(z[0]!)} m d’altitude">
         <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,${H} ${pts} ${W},${H}"/><polyline points="${pts}"/></svg>
         <div class="cursor" hidden><i></i></div></div>
-        <figcaption><span>Départ</span><output aria-live="off"></output><span>${SITE.waterShort}</span></figcaption>`;
+        <figcaption><span>Départ</span><output aria-live="off"></output><span>${p.end.kind === 'pond' ? 'Étang' : SITE.waterShort}</span></figcaption>`;
     const plot = el.querySelector<HTMLElement>('.plot')!;
     const cursor = el.querySelector<HTMLElement>('.cursor')!;
     const dot = cursor.querySelector('i')!;

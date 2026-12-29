@@ -14,6 +14,7 @@ const DROPS = {
     gf: { saul: '#3.62000,-53.21000', maripasoula: '#3.64000,-54.03000' },
     mu: { curepipe: '#-20.32000,57.52000', chamarel: '#-20.42000,57.39000' },
     corsica: { corte: '#42.21500,9.04000', bavella: '#41.80000,9.22000' },
+    bl: { lurin: '#17.89300,-62.84000', saline: '#17.89700,-62.82550', vitet: '#17.90500,-62.81100' },
 }[id];
 const PAGES = { home: '', ...DROPS, relief: Object.values(DROPS)[0] };
 mkdirSync('screens', { recursive: true });

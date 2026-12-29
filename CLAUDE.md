@@ -12,6 +12,7 @@ Overview, data, commands and deployment: [README.md](README.md).
   format, change them together. A new format needs new file names (blocks are cached for a day).
   Run `scripts/flow/predict.py` after it: without its `next` lists the blocks load one after the other.
 - `src/flow.ts` and `src/projection.ts` stay free of DOM and MapLibre: the tests run them in Node.
+- The droplet stops in low ponds only where `flow.ponds` is set (Saint-Barthélemy); elsewhere it always goes to the sea.
 - The page header (always visible) carries the credits to SysDevRun and the attributions required by
   IGN, Google, Copernicus and OpenStreetMap; the map has no attribution control of its own.
 - The interface is in French; keep the note saying the path is theoretical.

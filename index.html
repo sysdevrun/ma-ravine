@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="Où va l’eau de pluie ? Touchez un point {{ofName}} et suivez une goutte d’eau, de {{stream.name}} en rivière, jusqu’à {{water}}." />
+    <meta name="description" content="Où va l’eau de pluie ? Touchez un point {{ofName}} et suivez une goutte d’eau, {{route}}." />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Ma ravine · le chemin d’une goutte d’eau {{inName}}</title>
@@ -22,7 +22,7 @@
     <div id="map" aria-label="Carte du relief {{ofName}}"></div>
     <main id="app" class="panel">
       <div id="result" aria-live="polite">
-        <p>{{landHint}} : une goutte d’eau y tombe et suit le relief jusqu’à {{water}}.</p>
+        <p>{{landHint}} : une goutte d’eau y tombe et suit le relief jusqu’à {{goal}}.</p>
       </div>
       <details>
         <summary>D’où vient ce tracé ?</summary>

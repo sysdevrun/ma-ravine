@@ -2,7 +2,7 @@
 
 Usage: predict.py <territory>   (after flow.py; reads and updates territories/<id>/flow/, no other input)
 
-Every land cell is followed to the sea. For each block, "next" (same order as "blocks") lists
+Every land cell is followed to its end. For each block, "next" (same order as "blocks") lists
 the indices of the other blocks crossed by at least MIN_SHARE of the droplets that start in it, the
 most likely first. The site loads them together instead of discovering them one by one; a block
 missing from the list is still loaded when the path reaches it, so the lists never change a path.
@@ -13,7 +13,7 @@ from numba.typed import Dict
 
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../territories', sys.argv[1], 'flow')
 MIN_SHARE = 0.05
-COAST, SEA = 8, 15
+COAST, POND, SEA = 8, 9, 15
 DR = np.array([0, 1, 1, 1, 0, -1, -1, -1]); DC = np.array([1, 1, 0, -1, -1, -1, 0, 1])
 
 @nb.njit
@@ -26,7 +26,7 @@ def follow(code, B):
         n = 0; i = start; t = 0
         while True:
             stack[n] = i; n += 1; r = i // C; c = i % C; d = code[r, c]
-            if d == COAST: break
+            if d == COAST or d == POND: break
             r += DR[d]; c += DC[d]
             if code[r, c] == SEA: break
             if trail[r, c]: t = trail[r, c]; break

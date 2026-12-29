@@ -1,6 +1,6 @@
 # Ma ravine
 
-Maps of the French overseas departments and Corsica, with the IGN terrain, and of Mauritius. A click drops a water droplet, which runs down to
+Maps of the French overseas departments, Corsica and Saint-Barthélemy, with the IGN terrain, and of Mauritius. A click drops a water droplet, which runs down to
 the sea: path, named ravines and rivers in order, distance, elevation profile (point at it to find the
 place on the map).
 
@@ -12,6 +12,7 @@ place on the map).
 | https://ma-ravine-yt.sysdev.re | Mayotte | RGE ALTI 1 m | 10 m | 1.0 MB |
 | https://ma-ravine-gf.sysdev.re | Guyane | RGE ALTI 5 m | 20 m | 57 MB |
 | https://ma-ravine-corsica.sysdev.re | Corsica | LiDAR HD 50 cm | 10 m | 21 MB |
+| https://ma-ravine-bl.sysdev.re | Saint-Barthélemy | RGE ALTI 1 m | 2 m | 1.2 MB |
 | https://ma-ravine-mu.sysdev.re | Mauritius (main island) | Google GEM-15, 15 m | 15 m | 2.1 MB |
 
 Static sites (Vite, TypeScript, MapLibre), no backend, one per folder of `territories/`: `site.json` holds its
@@ -54,6 +55,16 @@ droplets: 76 % of the path is within 50 m, and 72 % of the droplets reach the se
 1 km). 70 % of the network draining at least 5 km² is within 25 m of a watercourse of OpenStreetMap, which is not complete and
 was used to lower the beds. The names are those of OpenStreetMap, in French or English. Rodrigues is not covered.
 
+Saint-Barthélemy is small (20 km²), so its grid is at 2 m. Two things are particular to it, both set in `site.json`:
+
+- `ponds.below`: the droplet stops in a pond whose water is less than 1 m above sea level, instead of being carried on to the
+  sea. 27 of the 30 water surfaces of BD TOPO are in that case, at 0.12 to 0.70 m in RGE ALTI (Grande Saline 0.15 m, Grand
+  Étang 0.15 m, Ancienne Saline 0.26 m, Étang Saint-Jean 0.31 m); the next ones are at 1.55, 7.3 and 78 m. Of 20,000 random
+  droplets, 74 % end in the sea and 26 % in a low pond.
+- `places`: BD TOPO names no watercourse there, so the path is told with the closest district and the cove or pond of arrival.
+  81 % of the 22 km of watercourses it draws are within 25 m of a line draining at least 1 ha (30 % for the same lines moved by
+  100 m). One islet missing from RGE ALTI comes from Litto3D.
+
 ### Rebuilding the flow data
 
 By hand, because it needs the whole 50 cm terrain and a few GB of memory: download the LiDAR HD MNT or
@@ -72,6 +83,9 @@ npm test
 
 IGN data in another projection than UTM (Corsica: Lambert 93, `sourceEpsg` in `site.json`): run
 `scripts/flow/topo.sh corsica <BD TOPO data folder> work/corsica-topo` first, and give that folder instead of the BD TOPO one.
+
+BD TOPO in GeoPackage, with the names of places (Saint-Barthélemy): `scripts/flow/gpkg.sh <BD TOPO .gpkg> work/bl-topo`, and
+that folder instead of the BD TOPO one.
 
 Outside France, `scripts/flow/osm.sh mu <extract.osm.pbf> work/mu-osm` writes the land and the watercourses of an OpenStreetMap
 extract in a folder that takes the place of the BD TOPO one in these commands. The mosaic is the GEM-15 DTM with its
@@ -98,7 +112,7 @@ and `SITE_BUCKET`, `DISTRIBUTION_ID` for La Réunion, `SITE_BUCKET_GP`, `DISTRIB
 ## Licenses
 
 The code is under the [MIT license](LICENSE). The data in `territories/*/flow/` is derived from IGN LiDAR HD,
-RGE ALTI and BD TOPO, © IGN, [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/):
+RGE ALTI and BD TOPO, © IGN, and for one islet of Saint-Barthélemy Litto3D, © Shom and IGN, [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/):
 keep the attribution to IGN. `territories/mu/flow/` is derived from GEM-15 © Google
 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), Copernicus GLO-30 (© DLR e.V. 2010-2014 and © Airbus Defence and
 Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA) and OpenStreetMap (ODbL). The base map is © OpenStreetMap contributors (ODbL), via Protomaps.

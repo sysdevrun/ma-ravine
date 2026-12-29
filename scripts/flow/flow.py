@@ -12,9 +12,13 @@ Where the territory has a land border (`landBorder`), water only leaves by the s
 border river is followed in its French half.
 With a coarse terrain model (`bed`, in metres), the mapped watercourses are first lowered by that much: 15 m cells
 blur the narrow ravines, and the water would leave them on flat ground.
+Where `ponds` is set, a water surface of BD TOPO lying less than `ponds.below` metres above sea level (median of the terrain
+model) is an end of its own, like the sea: the droplet stops in it. The others are crossed as before.
+Where the watercourses have no name (`places`), the path is told with the names of the places written by gpkg.sh.
 Each block of 256 x 256 cells (`block` in meta.json) is gzipped: one byte per cell for the direction, then
 two planes (low byte, high byte) for the number of the named watercourse (BD TOPO) the cell belongs to, 0 = none.
-  direction: 0..7 = E SE S SW W NW N NE, 8 = coast (next step is the sea), 15 = sea or abroad,
+  With `places`, that number is the pond on a cell of direction 9, the cove on a coast cell, the district elsewhere.
+  direction: 0..7 = E SE S SW W NW N NE, 8 = coast (next step is the sea), 9 = low pond (the end), 15 = sea or abroad,
   +16 where the path was cut more than CUT_M below the real ground (crater rim, embankment...).
 """
 import gzip, json, os, shutil, sys, time
@@ -34,6 +38,7 @@ SHORE_M = 150  # with a land border: how far from the BD TOPO shoreline a cell m
 CUT_M = 5.0
 NAME_MIN_UPSTREAM_KM2 = 0.05  # a cell takes a watercourse's name only if this much land drains through it
 NAME_MAX_M = 30.0  # for 10 m cells
+COVE_M = 600  # a coast cell is in a cove if its point is this close, with only water in between
 T0 = time.time()
 def log(*a): print(f"[{time.time()-T0:6.1f}s]", *a, flush=True)
 
@@ -41,8 +46,8 @@ DR=np.array([0,1,1,1,0,-1,-1,-1]); DC=np.array([1,1,0,-1,-1,-1,0,1])  # bits 1,2
 DL=np.array([1,2**.5]*4,dtype=np.float32)
 
 @nb.njit
-def flood(z,sea,shore):
-    """z: raw elevation; sea: mask; shore: where water may reach the sea. Returns parent dir (0..7, 255 sea, 8 outlet) and flood order."""
+def flood(z,sea,shore,pond):
+    """z: raw elevation; sea, pond: masks; shore: where water may reach the sea. Returns parent dir (0..7, 255 sea, 8 outlet, 9 low pond) and flood order."""
     R,C=z.shape; par=np.full((R,C),255,np.uint8); n=0
     for i in range(R*C):
         if not sea.flat[i]: n+=1
@@ -52,13 +57,13 @@ def flood(z,sea,shore):
     done=np.zeros((R,C),np.bool_)
     for r in range(R):
         for c in range(C):
-            if sea[r,c] or not shore[r,c]: continue
+            if sea[r,c] or not (shore[r,c] or pond[r,c]): continue
             coast=False
             for d in range(8):
                 y=r+DR[d]; x=c+DC[d]
                 if y<0 or x<0 or y>=R or x>=C or sea[y,x]: coast=True; break
-            if coast:
-                par[r,c]=8; done[r,c]=True
+            if coast or pond[r,c]:
+                par[r,c]=9 if pond[r,c] else 8; done[r,c]=True
                 if m==cap: cap*=2; hz=np.append(hz,np.empty_like(hz)); hs=np.append(hs,np.empty_like(hs)); hi=np.append(hi,np.empty_like(hi))
                 j=m; m+=1; v=z[r,c]; q=s; s+=1
                 while j>0:
@@ -99,7 +104,7 @@ def raise_pits(z,par,order,small,share):
     R,C=z.shape; level=np.full((R,C),-np.inf,np.float32); filled=0; lifted=0
     for i in order:
         r=i//C; c=i%C; d=par[r,c]; v=z[r,c]
-        level[r,c]=v if d==8 else max(v,level[r+DR[d],c+DC[d]])
+        level[r,c]=v if d>=8 else max(v,level[r+DR[d],c+DC[d]])
     stack=np.empty(1<<20,np.int32)
     for start in order:
         if level.flat[start]<=z.flat[start]: continue
@@ -135,7 +140,7 @@ def directions(z,par,sea):
     for r in range(R):
         for c in range(C):
             if sea[r,c]: continue
-            if par[r,c]==8: out[r,c]=8; continue   # coastal cell: next step is the sea
+            if par[r,c]>=8: out[r,c]=par[r,c]; continue   # coastal cell: next step is the sea; pond: the end
             b=0.0; bd=-1
             for d in range(8):
                 y=r+DR[d]; x=c+DC[d]
@@ -161,7 +166,7 @@ def accumulate(d8):
             r=r0; c=c0
             while True:
                 seen+=1; ind[r,c]=254; d=d8[r,c]
-                if d==8: break
+                if d>=8: break
                 y=r+DR[d]; x=c+DC[d]; acc[y,x]+=acc[r,c]; ind[y,x]-=1
                 if ind[y,x]!=0: break
                 r=y; c=x
@@ -199,14 +204,23 @@ if CONF.get('bed'):
     lines = [g for g, _ in shapes(TOPO + '/HYDROGRAPHIE/TRONCON_HYDROGRAPHIQUE.shp')]
     bed = rasterize(lines, out_shape=(R, C), transform=grid).astype(bool) & ~sea
     raw[bed] -= CONF['bed']; log('cells lowered along the watercourses', int(bed.sum())); del bed
+pond = np.zeros((R, C), np.bool_); ponds = []
+if CONF.get('ponds'):
+    for g, a in shapes(TOPO + '/HYDROGRAPHIE/SURFACE_HYDROGRAPHIQUE.shp'):
+        k = rasterize([g], out_shape=(R, C), transform=grid).astype(bool) & ~sea
+        if not k.any(): log('water surface without a cell, left out, m2:', round(g.area)); continue
+        level = float(np.median(raw[k])); low = level < CONF['ponds']['below']
+        log('water surface', a['NATURE'], round(g.area), 'm2 at', round(level, 2), 'm:', 'the droplet stops' if low else 'crossed')
+        if low: ponds.append(g); pond |= k
+    log('low ponds', len(ponds), 'km2', round(pond.sum() * KM2, 3))
 z = raw.copy()
-par, order = flood(z, sea, shore)
+par, order = flood(z, sea, shore, pond)
 lost = (par == 255) & ~sea
 if lost.any():   # only behind a land border: scraps cut off by the border line
     log('land with no way to the sea, left out, km2:', round(lost.sum() * KM2, 2)); assert CONF.get('landBorder') and lost.mean() < 1e-3; sea |= lost
 if CONF.get('noisy'):   # RGE ALTI under the forest: remove the false pits, then start again
     log('hollows filled, large ones kept', raise_pits(raw, par, order, round(SMALL_KM2 / KM2), 0.1))
-    del z, par, order; z = raw.copy(); par, order = flood(z, sea, shore)
+    del z, par, order; z = raw.copy(); par, order = flood(z, sea, shore, pond)
 del shore
 carve(z, par, order); del order
 cut = np.zeros((R, C), np.bool_)   # by strips, and each array freed as soon as possible: Guyane has 337 million cells
@@ -216,25 +230,62 @@ acc, seen = accumulate(d8)
 assert seen == (~sea).sum(), 'loops in the directions'
 log('directions done, cells cut by more than', CUT_M, 'm:', int(cut.sum()))
 
-geoms, names = [], []
-for g, a in shapes(TOPO + '/HYDROGRAPHIE/TRONCON_HYDROGRAPHIQUE.shp'):
-    if a['NOM_C_EAU']: geoms.append(g); names.append(a['NOM_C_EAU'])
-table = [''] + sorted(set(names)); num = {n: i for i, n in enumerate(table)}
-cells = np.flatnonzero(acc.ravel() >= NAME_MIN_UPSTREAM_KM2 / KM2)
-number = np.array([num[n] for n in names], np.uint16); tree = STRtree(geoms); name = np.zeros(R * C, np.uint16)
-for part in np.array_split(cells, cells.size // 1_000_000 + 1):
-    x = tr.c + (part % C + .5) * CELL; y = tr.f - (part // C + .5) * CELL
-    i = tree.query_nearest(shapely.points(x, y), max_distance=NAME_MAX_M * CELL / 10, all_matches=False)
-    name[part[i[0]]] = number[i[1]]
-name = name.reshape(R, C)
-if CONF.get('wideRivers'):   # hundreds of metres across: near a mouth, the closest line is often the tributary's
-    # The surfaces carry no name: each takes the one of the longest named line inside it.
-    wide = [g for g, a in shapes(TOPO + '/HYDROGRAPHIE/SURFACE_HYDROGRAPHIQUE.shp') if a['NATURE'] == 'Ecoulement naturel' and g.area > WIDE_KM2 * 1e6]; inside = {}
-    for k, j in zip(*STRtree(wide).query(geoms, predicate='intersects')):
-        by = inside.setdefault(j, {}); by[number[k]] = by.get(number[k], 0) + shapely.intersection(geoms[k], wide[j]).length
-    log('named wide surfaces', len(inside), 'of', len(wide))
-    over = rasterize([(wide[j], int(max(by, key=by.get))) for j, by in inside.items()], out_shape=(R, C), transform=grid, dtype=np.uint16)
-    over[acc < NAME_MIN_UPSTREAM_KM2 / KM2] = 0; name = np.where(over > 0, over, name); del over
+def watercourses():
+    """Names of the watercourses along the network: (table, number per cell)."""
+    geoms, names = [], []
+    for g, a in shapes(TOPO + '/HYDROGRAPHIE/TRONCON_HYDROGRAPHIQUE.shp'):
+        if a['NOM_C_EAU']: geoms.append(g); names.append(a['NOM_C_EAU'])
+    table = [''] + sorted(set(names)); num = {n: i for i, n in enumerate(table)}
+    cells = np.flatnonzero(acc.ravel() >= NAME_MIN_UPSTREAM_KM2 / KM2)
+    number = np.array([num[n] for n in names], np.uint16); tree = STRtree(geoms); name = np.zeros(R * C, np.uint16)
+    for part in np.array_split(cells, cells.size // 1_000_000 + 1):
+        x = tr.c + (part % C + .5) * CELL; y = tr.f - (part // C + .5) * CELL
+        i = tree.query_nearest(shapely.points(x, y), max_distance=NAME_MAX_M * CELL / 10, all_matches=False)
+        name[part[i[0]]] = number[i[1]]
+    name = name.reshape(R, C)
+    if CONF.get('wideRivers'):   # hundreds of metres across: near a mouth, the closest line is often the tributary's
+        # The surfaces carry no name: each takes the one of the longest named line inside it.
+        wide = [g for g, a in shapes(TOPO + '/HYDROGRAPHIE/SURFACE_HYDROGRAPHIQUE.shp') if a['NATURE'] == 'Ecoulement naturel' and g.area > WIDE_KM2 * 1e6]; inside = {}
+        for k, j in zip(*STRtree(wide).query(geoms, predicate='intersects')):
+            by = inside.setdefault(j, {}); by[number[k]] = by.get(number[k], 0) + shapely.intersection(geoms[k], wide[j]).length
+        log('named wide surfaces', len(inside), 'of', len(wide))
+        over = rasterize([(wide[j], int(max(by, key=by.get))) for j, by in inside.items()], out_shape=(R, C), transform=grid, dtype=np.uint16)
+        over[acc < NAME_MIN_UPSTREAM_KM2 / KM2] = 0; name = np.where(over > 0, over, name); del over
+    return table, name
+
+def places():
+    """Districts, islets, coves and ponds: (table, number per cell)."""
+    def read(layer): return [(g, a['NOM'][0].upper() + a['NOM'][1:]) for g, a in shapes(f'{TOPO}/LIEUX/{layer}.shp')]
+    districts, isles, coves, names = map(read, ('QUARTIER', 'ILE', 'ANSE', 'ETANG'))
+    table = [''] + sorted({n for q in (districts, isles, coves, names) for _, n in q}); num = {n: i for i, n in enumerate(table)}
+    name = np.zeros((R, C), np.uint16); parts = sorted(shapely.get_parts(land), key=lambda g: -g.area)
+    centre = lambda r, c: (tr.c + (c + .5) * CELL, tr.f - (r + .5) * CELL)
+    # The main island: the closest district (BD TOPO gives a point, not limits). The others: their own name, if any.
+    which = rasterize([(g, i + 1) for i, g in enumerate(parts)], out_shape=(R, C), transform=grid, all_touched=True, dtype=np.uint16)
+    r, c = np.nonzero((which == 1) & ~sea); x, y = centre(r, c); best = np.full(r.size, np.inf); n = np.zeros(r.size, np.uint16)
+    for g, q in districts:
+        d = np.hypot(x - g.x, y - g.y); k = d < best; best[k] = d[k]; n[k] = num[q]
+    name[r, c] = n; log('farthest from the point of its district, m:', round(best.max()))
+    for g, q in isles:
+        i = min(range(len(parts)), key=lambda i: parts[i].distance(g))
+        if i and parts[i].distance(g) < 100: name[(which == i + 1) & ~sea] = num[q]
+    r, c = np.nonzero(d8 == 8); x, y = centre(r, c); best = np.full(r.size, float(COVE_M)); n = np.zeros(r.size, np.uint16)
+    for g, q in coves:
+        d = np.hypot(x - g.x, y - g.y); k = np.flatnonzero(d < best)
+        if not k.size: log('no coast near', q); continue
+        rays = shapely.linestrings(np.stack([np.column_stack([x[k], y[k]]), np.broadcast_to([g.x, g.y], (k.size, 2))], 1))
+        k = k[shapely.length(shapely.intersection(rays, land)) <= 10 + CELL]; best[k] = d[k]; n[k] = num[q]
+    name[r, c] = n; log('coast cells in a named cove', round((n > 0).mean(), 2))
+    name[pond] = 0
+    # Basins less than 6 m apart (the dykes of a salt pond) are one pond; a name goes to the largest pond it meets.
+    whole = shapely.get_parts(shapely.union_all([shapely.buffer(g, 3) for g in ponds]))
+    for g, q in names:
+        met = [w for w in whole if w.intersects(g)]
+        if met: name[rasterize([max(met, key=lambda w: w.area)], out_shape=(R, C), transform=grid, all_touched=True).astype(bool) & pond] = num[q]
+        log('pond', q, 'found' if met else 'NOT FOUND')
+    return table, name
+
+table, name = places() if CONF.get('places') else watercourses()
 log('named cells', int((name > 0).sum()), 'names', len(table) - 1)
 
 code = np.where(sea, 15, d8).astype(np.uint8) | (cut.astype(np.uint8) << 4)
@@ -250,7 +301,7 @@ for r in range(-(-R // BLOCK)):
         with open(f'{OUT}/{r}-{c}.bin', 'wb') as f: f.write(gz)
         blocks.append(f'{r}-{c}'); total += len(gz)
 with open(f'{OUT}/meta.json', 'w') as f:
-    json.dump(dict(utm=CONF['utm'], south=CONF['south'], x0=tr.c, y0=tr.f, cell=CELL, rows=R, cols=C, block=BLOCK, cutM=CUT_M, blocks=blocks, names=table), f, ensure_ascii=False, separators=(',', ':'))
+    json.dump(dict(utm=CONF['utm'], south=CONF['south'], x0=tr.c, y0=tr.f, cell=CELL, rows=R, cols=C, block=BLOCK, cutM=CUT_M, blocks=blocks, names=table, **({'places': True} if CONF.get('places') else {})), f, ensure_ascii=False, separators=(',', ':'))
 if len(sys.argv) > 4:   # for check.py
     np.savez(sys.argv[4], acc=acc, sea=sea, cut=cut)
 log(len(blocks), 'blocks', round(total / 1e6, 2), 'MB')
