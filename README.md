@@ -37,7 +37,7 @@ that at least 5 % of its droplets cross; a click loads them together. 97 % of th
 their blocks at once, for about 80 kB loaded in excess. The path is drawn as the blocks arrive.
 
 Limits: no infiltration (strong on the volcano of La Réunion and the limestone of Grande-Terre and
-Marie-Galante, and Bonifacio), no pipes, no culverts, 10 to 20 m cells. Guyane borders Suriname and Brazil along rivers: the
+Marie-Galante, and Bonifacio), no pipes, no culverts (except in La Réunion, see below), 10 to 20 m cells. Guyane borders Suriname and Brazil along rivers: the
 grid stops at the border line, and water follows the French half of the river. Its terrain model is noisy under
 the forest, so small hollows are filled before the computation. `scripts/flow/check.py`
 compares the network with the watercourses of BD TOPO; where at least 5 km² drains through, share within 25 m:
@@ -79,6 +79,20 @@ Saint-Martin is one island for two countries, so its data come from both sides (
 - Names: BD TOPO on the French side, OpenStreetMap beyond. `streams` adds the few named ravines to the districts and bays.
 - Of 20,000 random droplets on dry land, none got stuck. French side: 37 % end in the sea, 63 % in a low pond; Dutch side: 24 % and 76 %.
   89 % of the 63 km of watercourses of BD TOPO are within 25 m of a line draining at least 1 ha (42 % for the same lines moved by 100 m).
+
+La Réunion follows the watercourses that BD TOPO maps below the ground (`underground` in `site.json`, `scripts/flow/underground.py`). The
+terrain model only knows the surface: in Saint-André the droplet left the Ravine Sèche where it goes under the town centre, and ran
+through the streets.
+
+- Of 287 underground sections, 59 are left out: penstocks, canals and aqueducts (18), what is joined to one of them (11), tunnels over 1 km (7),
+  sections below a fork, where BD TOPO does not tell which branch takes the water (9), with nothing flowing in (9) or going up (5).
+  The water followed 136 of the others already; a trench is dug along the last 92.
+- 1.6 % of the island drains to a mouth more than 100 m away from the previous one, mostly near the coast. Of the area whose mouth changed, 87 % now
+  ends where the network of BD TOPO does; for the rest BD TOPO has no watercourse to compare with.
+- Against the 17 basins of the map of the DEAL (25/01/2017), the Grande Rivière Saint-Jean goes from 86 to 96 % of shared area and the Rivière
+  Sainte-Suzanne from 91 to 94 %. The others do not change.
+- The watercourses come from the BD TOPO edition of 2026-09-15 and the land (`ADMINISTRATIF/COMMUNE`) from the one of 2024-03-15 as before: the newer
+  coastline moves many mouths by tens of metres. flow.py was given a folder holding both.
 
 ### Rebuilding the flow data
 

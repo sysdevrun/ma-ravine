@@ -5,15 +5,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 dist="dist/${1:?territory}"
+flow=$(jq -r '.flow.folder // "flow"' "territories/$1/site.json")
 : "${SITE_BUCKET:?}" "${DISTRIBUTION_ID:?}"
 export AWS_REGION="${AWS_REGION:-eu-west-3}"
 
 echo "== Site"
 # Fingerprinted assets: cached forever. Everything else: revalidate.
 aws s3 sync "$dist/assets" "s3://${SITE_BUCKET}/assets" --delete --cache-control "public, max-age=31536000, immutable"
-# Flow blocks: a day in the browser (a rebuild must reach everyone the next day).
-aws s3 sync "$dist/flow" "s3://${SITE_BUCKET}/flow" --delete --cache-control "public, max-age=86400" --only-show-errors
-aws s3 sync "$dist" "s3://${SITE_BUCKET}" --delete --exclude "assets/*" --exclude "flow/*" --cache-control "public, max-age=0, must-revalidate"
+# Flow blocks: a day in the browser (a rebuild must reach everyone the next day). The folder of the previous data stays for the pages
+# already open.
+aws s3 sync "$dist/$flow" "s3://${SITE_BUCKET}/$flow" --delete --cache-control "public, max-age=86400" --only-show-errors
+aws s3 sync "$dist" "s3://${SITE_BUCKET}" --delete --exclude "assets/*" --exclude "flow/*" --exclude "flow-*/*" --cache-control "public, max-age=0, must-revalidate"
 
 echo "== Invalidation"
 aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*" --output text --query Invalidation.Id

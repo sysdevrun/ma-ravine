@@ -50,6 +50,15 @@ describe('droplet in La Réunion', () => {
         expect((await flow.path(55.4717, -21.1343))!.names).toContain('Bras de Cilaos');
         expect((await flow.path(55.5203, -21.0653))!.names).toContain('Rivière du Mât');
     });
+    it('follows the ravines below the ground', async () => {
+        // Under the centre of Saint-André: the droplet no longer runs through the streets to the coast.
+        const p = (await flow.path(55.6259, -20.9769))!;
+        expect(p.names).toEqual(['Ravine Sèche', 'Grande Rivière Saint-Jean']);
+        // Under the runway of the airport, to the mouth.
+        expect((await flow.path(55.5185, -20.9139))!.names).toContain('Ravine de la Mare');
+        // Below a fork: the water stays in the Ravine des Cabris.
+        expect((await flow.path(55.4705, -21.2775))!.names).toContain('Ravine des Cabris');
+    });
     it('flags the closed crater of the volcano', async () => {
         const p = (await flow.path(55.7135, -21.2445))!;
         expect(p.cuts.length).toBeGreaterThan(0);

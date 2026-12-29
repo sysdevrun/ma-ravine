@@ -11,15 +11,22 @@ if (!/^[a-z]+$/.test(id) || !existsSync(home)) throw new Error(`Unknown territor
 const stream: Site['stream'] = { name: 'ravine', one: 'une ravine', all: 'des ravines' };
 const site = { stream, ...JSON.parse(readFileSync(join(home, 'site.json'), 'utf8')) } as Site;
 
+/** Where the flow data are published. The blocks stay a day in the browsers: new data need a new folder, never mixed with the old ones. */
+const folder = site.flow.folder ?? 'flow';
+if (!/^flow(-\d+)?$/.test(folder)) throw new Error(`Bad flow folder ${folder}`);
+
 /** HTML pieces of index.html made from the settings. */
 const made: Record<string, string> = {
     links: [site.relief, ...site.sources].map((s) => `<a href="${s.url}">${s.label}</a>`).join(', '),
     route: site.route ?? `de ${site.stream.name} en rivière, jusqu’à ${site.water}`,
     goal: site.goal ?? site.water,
+    pipes: site.flow.underground
+        ? 'Les passages souterrains connus de la BD TOPO sont suivis, mais ni l’infiltration, ni les autres canalisations, ni les crues ne sont prises en compte.'
+        : 'Ni l’infiltration, ni les canalisations, ni les crues ne sont prises en compte.',
     creditsNote: site.credits ? `<p>${site.credits}</p>` : '',
 };
 
-/** Fills the {{field}} of index.html and serves the territory's flow data under /flow/. */
+/** Fills the {{field}} of index.html and serves the territory's flow data under /flow/ (or `flow.folder`). */
 function territory(): Plugin {
     let out = 'dist';
     return {
@@ -35,14 +42,14 @@ function territory(): Plugin {
                 }),
         },
         configureServer(server) {
-            server.middlewares.use('/flow', (req, res, next) => {
+            server.middlewares.use(`/${folder}`, (req, res, next) => {
                 const name = /^\/([\w-]+\.(?:bin|json))(?:\?|$)/.exec(req.url ?? '')?.[1];
                 const file = name && join(home, 'flow', name);
                 if (!file || !existsSync(file)) return next();
                 createReadStream(file).pipe(res);
             });
         },
-        closeBundle: () => cpSync(join(home, 'flow'), join(import.meta.dirname, out, 'flow'), { recursive: true }),
+        closeBundle: () => cpSync(join(home, 'flow'), join(import.meta.dirname, out, folder), { recursive: true }),
     };
 }
 
