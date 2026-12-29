@@ -1,4 +1,4 @@
-import { cpSync, createReadStream, existsSync, readFileSync } from 'node:fs';
+import { cpSync, createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -14,6 +14,10 @@ const site = { stream, ...JSON.parse(readFileSync(join(home, 'site.json'), 'utf8
 /** Where the flow data are published. The blocks stay a day in the browsers: new data need a new folder, never mixed with the old ones. */
 const folder = site.flow.folder ?? 'flow';
 if (!/^flow(-\d+)?$/.test(folder)) throw new Error(`Bad flow folder ${folder}`);
+/** The same for the basins. */
+const basins = site.basins?.folder ?? 'basins';
+if (!/^basins(-\d+)?$/.test(basins)) throw new Error(`Bad basins folder ${basins}`);
+const size = (km2: number) => (km2 < 1 ? `${Math.round(km2 * 100)} ha` : `${km2} km²`);
 
 /** HTML pieces of index.html made from the settings. */
 const made: Record<string, string> = {
@@ -23,6 +27,9 @@ const made: Record<string, string> = {
     pipes: site.flow.underground
         ? 'Les passages souterrains connus de la BD TOPO sont suivis, mais ni l’infiltration, ni les autres canalisations, ni les crues ne sont prises en compte.'
         : 'Ni l’infiltration, ni les canalisations, ni les crues ne sont prises en compte.',
+    basinsNote: site.basins
+        ? `<p>Les bassins versants suivent les mêmes pentes. Seuls ceux de ${size(site.basins.minKm2)} et plus sont distingués : les petits versants côtiers sont regroupés, en hachures.</p>`
+        : '',
     creditsNote: site.credits ? `<p>${site.credits}</p>` : '',
 };
 
@@ -48,8 +55,22 @@ function territory(): Plugin {
                 if (!file || !existsSync(file)) return next();
                 createReadStream(file).pipe(res);
             });
+            // PMTiles are read by ranges.
+            server.middlewares.use(`/${basins}`, (req, res, next) => {
+                const name = /^\/([\w-]+\.(?:pmtiles|json))(?:\?|$)/.exec(req.url ?? '')?.[1];
+                const file = name && join(home, 'basins', name);
+                if (!file || !existsSync(file)) return next();
+                const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? '');
+                if (!range) return void createReadStream(file).pipe(res);
+                const last = Math.min(Number(range[2]), statSync(file).size - 1);
+                res.writeHead(206, { 'content-range': `bytes ${range[1]}-${last}/${statSync(file).size}`, 'content-length': last - Number(range[1]) + 1 });
+                createReadStream(file, { start: Number(range[1]), end: last }).pipe(res);
+            });
         },
-        closeBundle: () => cpSync(join(home, 'flow'), join(import.meta.dirname, out, folder), { recursive: true }),
+        closeBundle: () => {
+            cpSync(join(home, 'flow'), join(import.meta.dirname, out, folder), { recursive: true });
+            if (site.basins) cpSync(join(home, 'basins'), join(import.meta.dirname, out, basins), { recursive: true });
+        },
     };
 }
 

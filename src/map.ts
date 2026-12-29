@@ -164,7 +164,7 @@ export class RavineMap {
 
     /** Leaves room for the panel: on the left on wide screens, at the bottom on phones. */
     private padding(): maplibregl.PaddingOptions {
-        return window.innerWidth > 720 ? { top: 50, bottom: 50, left: 400, right: 70 } : { top: 50, bottom: Math.round(window.innerHeight * 0.42), left: 24, right: 56 };
+        return window.innerWidth > 720 ? { top: 50, bottom: 50, left: 400, right: 70 } : { top: 50, bottom: Math.round(window.innerHeight * 0.42) + 16, left: 24, right: 56 };
     }
 
     private set(source: string, features: Feature[]): void {

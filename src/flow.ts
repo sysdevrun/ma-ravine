@@ -36,6 +36,8 @@ export interface DropPath {
     names: string[];
     /** Whether it runs where the terrain model is a coarser one. */
     coarse: boolean;
+    /** Cells crossed, as row * cols + col, on a complete path: the basins are found with them. */
+    cells?: number[];
     /** Where it stops: the sea, or a pond almost at sea level; with its name (cove, pond) if the data give one. */
     end: { kind: 'sea' | 'pond'; name?: string };
 }
@@ -135,6 +137,7 @@ export class Flow {
         if (!start) return null;
         let [r, c] = start;
         const xy: [number, number][] = [];
+        const cells: number[] = [];
         const cut: boolean[] = [];
         const runs: { name: number; cells: number }[] = [];
         const end: DropPath['end'] = { kind: 'sea' };
@@ -147,6 +150,7 @@ export class Flow {
             const d = code & 15;
             if (d === SEA) break;
             xy.push([x0 + (c + 0.5) * cell, y0 - (r + 0.5) * cell]);
+            cells.push(r * cols + c);
             cut.push((code & CUT) !== 0);
             coarse ||= (code & COARSE) !== 0;
             if (d === POND) end.kind = 'pond';
@@ -168,7 +172,7 @@ export class Flow {
             r += DR[d]!;
             c += DC[d]!;
         }
-        return { ...this.describe(xy, cut, runs), coarse, end };
+        return { cells, ...this.describe(xy, cut, runs), coarse, end };
     }
 
     private describe(xy: [number, number][], cut: boolean[], runs: { name: number; cells: number }[]): DropPath {

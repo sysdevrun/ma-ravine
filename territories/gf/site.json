@@ -43,5 +43,12 @@
     "landBorder": true,
     "noisy": true,
     "wideRivers": true
+  },
+  "basins": {
+    "minKm2": 20,
+    "cut": {
+      "part": "Partie en Guyane",
+      "note": "Ce bassin continue au Suriname ou au Brésil, hors des données."
+    }
   }
 }

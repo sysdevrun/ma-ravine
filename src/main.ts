@@ -1,4 +1,5 @@
 import './styles.css';
+import { Basins } from './basins';
 import { elevations } from './elevation';
 import { openFlow, type DropPath } from './flow';
 import { fr, length } from './format';
@@ -17,6 +18,7 @@ function getFlow() {
     return flow;
 }
 const view = new RavineMap(document.getElementById('map')!, (lon, lat) => void drop(lon, lat));
+const basins = SITE.basins ? new Basins(view, SITE.basins) : null;
 let turn = 0;
 // Ready before the first click; a failure is reported by the click, which tries again.
 getFlow().catch(() => {});
@@ -31,6 +33,7 @@ async function drop(lon: number, lat: number): Promise<void> {
     await view.ready;
     if (mine !== turn) return;
     view.mark(lon, lat);
+    basins?.droplet(null);
     result.innerHTML = '<p>La goutte cherche son chemin…</p>';
     try {
         const { meta } = await getFlow();
@@ -50,6 +53,7 @@ async function drop(lon: number, lat: number): Promise<void> {
         history.replaceState(null, '', `#${lat.toFixed(5)},${lon.toFixed(5)}`);
         view.show(p);
         describe(p);
+        basins?.droplet(p);
         // The elevations are a complement: the path stays if they cannot be read.
         const z = await elevations(p.coords).catch(() => null);
         if (mine === turn && z) describe(p, z);

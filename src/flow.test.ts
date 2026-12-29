@@ -112,6 +112,30 @@ describe('known rivers of the other territories', () => {
     });
 });
 
+describe('drainage basins', () => {
+    type Table = { bassins: Record<string, [string, number, number, number]>; sous: Record<string, [number, number, number, number, string, number, number]> };
+    it.each(all.filter((id) => open(id).site.basins))('%s: the droplets stay in their basin', async (id) => {
+        const { meta, flow } = open(id);
+        const table = JSON.parse(readFileSync(new URL(`${id}/basins/table.json`, root), 'utf8')) as Table;
+        const byEnd = new Map(Object.entries(table.sous).filter(([, s]) => s[5] >= 0).map(([i, s]) => [s[5], Number(i)]));
+        const { x0, y0, cell, rows, cols } = meta;
+        let seed = 7;
+        const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+        let followed = 0;
+        for (let n = 0; n < 4000 && followed < 60; n++) {
+            const p = await flow.path(...toLonLat(x0 + random() * cols * cell, y0 - random() * rows * cell, zone(meta)));
+            const crossed = (p?.cells ?? []).map((c) => byEnd.get(c)).filter((s) => s !== undefined);
+            if (!crossed.length) continue;
+            followed++;
+            // Each reach flows into the next one, and the last one ends in the basin's sea or pond.
+            crossed.forEach((s, i) => expect(table.sous[s]![1] === crossed[i + 1] || i === crossed.length - 1).toBe(true));
+            expect(new Set(crossed.map((s) => table.sous[s]![0])).size).toBe(1);
+            expect(table.bassins[table.sous[crossed[0]!]![0]]![2]).toBe(p!.end.kind === 'pond' ? 2 : 0);
+        }
+        expect(followed).toBeGreaterThan(10);
+    });
+});
+
 describe('Saint-Barthélemy: low ponds and places', () => {
     const { flow } = open('bl');
     it.each([
